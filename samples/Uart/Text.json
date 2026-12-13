@@ -1,0 +1,14 @@
+{
+  "Name": "テキスト / CR LF",
+  "BaudRate": 9600, "DataBits": 8, "Parity": "None", "StopBits": "One",
+  "Encoding": "ASCII",
+  "RxHeaderHex": "", "RxTerminatorHex": "0D 0A",
+  "TxHeaderHex": "", "TxTerminatorHex": "0D 0A",
+  "InterByteTimeoutMs": 500,
+  "Rules": [
+    { "Request": "text:GET", "Event": "Read", "Reply": "text:LEVEL={value}", "Reject": "text:ERR" },
+    { "Request": "text:SET {value}", "Event": "Write", "Reply": "text:OK {value}", "Reject": "text:ERR" },
+    { "Request": "text:STATE?", "Event": "Read", "Reply": "text:{state}", "Reject": "text:ERR" },
+    { "Request": "text:ID?", "Event": "Read", "Reply": "text:DEMO-ECU-01" }
+  ]
+}

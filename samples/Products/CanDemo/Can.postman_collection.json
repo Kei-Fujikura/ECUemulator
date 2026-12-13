@@ -1,0 +1,133 @@
+{
+  "info": {
+    "name": "ECU 12 仮想 CAN",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base",
+      "value": "http://127.0.0.1:51000"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 読出し",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/api/v1/exchange",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"version\": 1,\n  \"requestId\": \"can-1\",\n  \"channel\": \"CAN1\",\n  \"type\": \"can.tx\",\n  \"id\": \"0x350\",\n  \"data\": \"A0\"\n}"
+        }
+      }
+    },
+    {
+      "name": "02 42 を書込み",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/api/v1/exchange",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"version\": 1,\n  \"requestId\": \"can-2\",\n  \"channel\": \"CAN1\",\n  \"type\": \"can.tx\",\n  \"id\": \"0x350\",\n  \"data\": \"A12A\"\n}"
+        }
+      }
+    },
+    {
+      "name": "03 ロック",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/api/v1/exchange",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"version\": 1,\n  \"requestId\": \"can-3\",\n  \"channel\": \"CAN1\",\n  \"type\": \"can.tx\",\n  \"id\": \"0x351\",\n  \"data\": \"C0\"\n}"
+        }
+      }
+    },
+    {
+      "name": "04 50 の書込みを拒否",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/api/v1/exchange",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"version\": 1,\n  \"requestId\": \"can-4\",\n  \"channel\": \"CAN1\",\n  \"type\": \"can.tx\",\n  \"id\": \"0x350\",\n  \"data\": \"A132\"\n}"
+        }
+      }
+    },
+    {
+      "name": "05 42 を読出し",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/api/v1/exchange",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"version\": 1,\n  \"requestId\": \"can-5\",\n  \"channel\": \"CAN1\",\n  \"type\": \"can.tx\",\n  \"id\": \"0x350\",\n  \"data\": \"A0\"\n}"
+        }
+      }
+    },
+    {
+      "name": "06 再ロックは無応答",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/api/v1/exchange",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"version\": 1,\n  \"requestId\": \"can-6\",\n  \"channel\": \"CAN1\",\n  \"type\": \"can.tx\",\n  \"id\": \"0x351\",\n  \"data\": \"C0\"\n}"
+        }
+      }
+    },
+    {
+      "name": "07 解除",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/api/v1/exchange",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"version\": 1,\n  \"requestId\": \"can-7\",\n  \"channel\": \"CAN1\",\n  \"type\": \"can.tx\",\n  \"id\": \"0x351\",\n  \"data\": \"C1\"\n}"
+        }
+      }
+    }
+  ]
+}

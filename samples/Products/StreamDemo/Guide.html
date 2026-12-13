@@ -1,0 +1,50 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ECU Simulator 07　仮想 UART の通知とフレーム</title><style>body{max-width:980px;margin:auto;padding:24px;color:#15334a;font:16px/1.8 "Yu Gothic UI",sans-serif}h2{margin-top:2em;border-bottom:2px solid teal}pre,code{font:15px/1.55 Consolas,monospace;padding:3px;background:#edf3f7}pre{padding:14px;overflow:auto}td,th{border:1px solid #acc5d2;text-align:left;padding:8px}table{border-collapse:collapse;width:100%}th{background:#e3f5f2}a{color:#00685f}li{margin:6px 0}img{max-width:100%}</style>
+<h1>周期通知と遅延応答を同時に受信する</h1>
+<p>仮想 UART の受信処理を机上で試すための架空の製品例です。<a href="Stream.xlsx">Stream.xlsx</a> が製品仕様です。実 COM、専用 DLL、Excel のインストールは実行時に不要です。</p>
+<h2>1　付属ホストで実行</h2>
+<ol><li>実行版 ZIP を全展開して <b>Start-StreamDemo.cmd</b> を起動します。すでに本体を開いている場合は「通知例」を選びます。画面が Stream.xlsx、Idle、BATT 12.5 V であることを確認します。</li>
+<li><b>Run-StreamHost.cmd</b> を実行します。ホストは 1 本の WebSocket で UART1 と UART2 を購読します。実行中は他のクライアントから操作しないでください。</li>
+<li>約 4 秒で <code>Stream demo completed.</code> が出れば完了です。ホストは最後に STOP を送り、Idle に戻します。異なる製品ブックや変更後の値で実行すると期待結果が変わります。</li></ol>
+<table><tr><th>操作</th><th>受信するもの</th></tr>
+<tr><td>UART1 に START</td><td>約 350 ms 後に Booting。起動から約 2 秒で READY Active の通知</td></tr>
+<tr><td>SCALE=42</td><td>演算後に CHANGED 89。周期通知を受けながら待ち、約 350 ms 後に OUT=89 の応答</td></tr>
+<tr><td>Active 中は 250 ms 周期</td><td>UART1 は TICK 1 OUT=89 など、UART2 は 55 AA 02 E0 01 89 B0 03 など。カウンタは 0～15</td></tr>
+<tr><td>CRC 不正の書込み後に読出し</td><td>書込みは無応答。正常な読出しは 55 AA 02 90 59 AD 8A 03。59 は 10 進数の 89</td></tr>
+<tr><td>UART2 の購読を解除</td><td>UART1 の周期通知は継続。PING は PONG、STOP は Idle</td></tr></table>
+<h2>2　ブラウザーから操作</h2>
+<p>本体の「仮想通信を開く」から操作します。下の「UART 自発送信」で UART1 を選び「購読」を押し、必要なら UART2 も購読します。要求一覧で START を選択して「WebSocket で送信」を押します。通常応答と新しい順の通知 50 件を別々に表示します。通知は HEX で表示し、印字可能な ASCII には文字列も併記します。</p>
+<p>この例では Active になってから 8 秒間 PING がないと TIMEOUT Lost が届き、周期通知が止まります。引き続き試すには START を再送してください。通知の受信中でも REST で操作できます。別の製品に切り替えたらページを再読み込みして購読し直します。</p>
+<h2>3　製品ブックを変更する</h2>
+<p>コピーを編集し「Excel を開く…」で再読込してください。6 行目の列見出しは変更せず、7 行目以降に記入します。追加の 2 シートは任意です。省略時は従来の動作を維持します。</p>
+<table><tr><th>セル</th><th>意味</th><th>変更例</th></tr>
+<tr><td>タイマー C9</td><td>CountTick 周期</td><td>250 → 1000 で 1 秒間隔</td></tr>
+<tr><td>タイマー C8</td><td>通信監視時間</td><td>8000 → 30000 で 30 秒</td></tr>
+<tr><td>自発送信 E8</td><td>UART1 の周期通知本文</td><td><code>text:COUNT={Counter} RAW={Raw}</code></td></tr>
+<tr><td>フレーム拡張 D7</td><td>UART1 の応答待ち</td><td>350 → 0 で追加遅延なし</td></tr>
+<tr><td>フレーム拡張 B8 / C8</td><td>UART2 の長さ・検査値</td><td>U16LE と Xor8 に変えてホストの構成も合わせる</td></tr></table>
+<h3>自発送信</h3>
+<p>A 列は遷移前の状態、B 列は状態遷移イベント、C 列は送信先チャンネル、D 列は任意の数値変数、E 列は本文です。仮想 UART 要求またはタイマー満了が Reply で成功した場合のみ、Excel の上から順に通知します。条件不成立、Reject、Silent、CRC 不一致時には送信しません。電圧変化だけでは発行しません。</p>
+<p>本文は text: または hex: で始めます。{value} は D 列の更新後の値（空欄では共通値）です。テキストでは {state} に遷移後の状態、{変数名} に現在値が入ります。通知先チャンネルのヘッダ、終端、長さ欄、検査値を自動で付けます。要求の送信元と違うチャンネルにも通知できます。</p>
+<h3>フレーム拡張</h3>
+<pre>ヘッダ ｜ 長さ欄 ｜ 本文 ｜ 検査値 ｜ 終端</pre>
+<p>長さ欄と検査値は本文バイト列だけを対象とし、要求と応答、通知で共通です。ヘッダと終端は UART設定 で送受信別に指定します。長さ欄と固定本文長の併用はできません。検査値を使う場合は長さ欄または固定長を指定します。いずれもない場合は終端で分割します。</p>
+<table><tr><th>選択肢</th><th>仕様</th></tr>
+<tr><td>None</td><td>該当欄を省略</td></tr>
+<tr><td>U8 / U16BE / U16LE</td><td>1 バイト、2 バイト上位先、2 バイト下位先。Excel 製品の受信本文は最大 4096 バイト、U8 は最大 255 バイト</td></tr>
+<tr><td>Sum8 / Xor8</td><td>合計の下位 8 ビット、または 0 から始めて各バイトの排他的論理和を取った 1 バイト</td></tr>
+<tr><td>Crc16Modbus</td><td>初期値 FFFF、右シフト、反転多項式 A001、最終 XOR なし。下位バイトから格納。ASCII の 123456789 で 37 4B</td></tr></table>
+<p>UART2 読出し要求の例は <code>AA 55 | 01 | 10 | BE 8C | 03</code> です。CRC が異なると状態遷移前に破棄します。要求の生成は本体のブラウザー画面か GET /api/v1/uart/examples で確認できます。</p>
+<p>応答遅延はチャンネル別に 0～60000 ms。状態更新と通知の生成は即時で、応答の返却だけを遅らせます。REST と WebSocket の両方に適用し、無応答の受領結果には付けません。1 件に複数フレームを格納した場合はまとめて 1 回待ちます。待機中もタイマーや別接続は動きますが、同じ接続の次の要求は順番待ちになります。遅延中の電源断や初期化でも確定済みの応答は取り消しません。Windows 上の模擬時間であり、厳密な周期保証はありません。</p>
+<h2>4　ホスト通信仕様</h2>
+<p>既定の ws://127.0.0.1:51000/ws/v1 に対して、UTF-8 の JSON を 1 メッセージずつ送ります。購読は接続単位で、チャンネルごとに 1 回設定します。</p>
+<pre>{"version":1,"requestId":"s1","channel":"UART1","type":"uart.subscribe"}
+{"version":1,"requestId":"s1","channel":"UART1","type":"uart.subscribe","subscribed":true}
+
+{"version":1,"type":"uart.notify","channel":"UART1","source":"Ready",
+ "sequence":1,"data":"5245414459204163746976650D0A"}
+
+{"version":1,"requestId":"s2","channel":"UART1","type":"uart.unsubscribe"}</pre>
+<p>通知の type は uart.notify で requestId はありません。sequence は WebSocket ごとに 1 から始まり全購読チャンネル通算です。source は契機になったイベント名、data は UART バイト列全体の HEX です。通常応答は従来どおり requestId と frames を使用します。通知が応答より先に届く場合があります。受信は 1 つのループに集約し、種別で分けてください。</p>
+<p>購読内容は切断時に破棄し、配信履歴は残しません。初期化や定義変更だけでは同名チャンネルの購読は維持されます。解除前に送信されたメッセージが受信側に残ることがあります。サーバーは各接続に 128 件、サンプルホストは通知 256 件まで待機可能です。処理が追いつかない場合は接続を終了します。ホストは通知を継続的に取り出し、再接続後は購読をやり直します。</p>
+<p>本機能の対象は Excel 製品の仮想 UART です。実 COM、CAN、SOME/IP への通知転送は行いません。従来のサンプルは各製品の起動スクリプトで引き続き使用できます。</p></html>

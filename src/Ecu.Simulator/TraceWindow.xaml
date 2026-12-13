@@ -1,0 +1,47 @@
+<Window x:ClassModifier="internal" x:Class="Ecu.Simulator.TraceWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="仮想 UART モニター" Width="1060" Height="690"
+ MinWidth="860" MinHeight="490" WindowStartupLocation="CenterOwner" FontFamily="Yu Gothic UI" FontSize="14"
+ Background="#F1F5FA" Foreground="#15364F">
+ <Window.Resources>
+  <Style TargetType="Button">
+   <Setter Property="Padding" Value="12,6"/><Setter Property="Margin" Value="6,0,0,0"/>
+   <Setter Property="Background" Value="White"/><Setter Property="BorderBrush" Value="#B7CAD9"/>
+  </Style>
+ </Window.Resources>
+ <Border Padding="18" Background="#F1F5FA"><Grid>
+  <Grid.RowDefinitions>
+   <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/>
+   <RowDefinition Height="Auto"/><RowDefinition Height="135"/><RowDefinition Height="Auto"/>
+  </Grid.RowDefinitions>
+  <DockPanel>
+   <Button DockPanel.Dock="Right" Content="表示分を保存…" Click="Save"/>
+   <Button DockPanel.Dock="Right" x:Name="ClearButton" Content="消去" Click="Clear"/>
+   <Button DockPanel.Dock="Right" x:Name="PauseButton" Content="記録停止" Click="Pause" Background="#096A60" Foreground="White"/>
+   <TextBlock Text="仮想 UART モニター" FontSize="23" FontWeight="Bold"/>
+  </DockPanel>
+  <DockPanel Grid.Row="1" Margin="0,14,0,10">
+   <CheckBox DockPanel.Dock="Right" x:Name="AutoScroll" Content="末尾を追う" VerticalAlignment="Center" IsChecked="True"/>
+   <TextBlock Text="検索" VerticalAlignment="Center"/>
+   <TextBox x:Name="Query" Width="220" Padding="6,4" Margin="8,0,16,0" ToolTip="チャンネル、要求ID、種類、HEX、詳細の部分一致"/>
+   <TextBlock x:Name="CountLabel" VerticalAlignment="Center"/>
+  </DockPanel>
+  <DataGrid Grid.Row="2" x:Name="Rows" AutoGenerateColumns="False" IsReadOnly="True" CanUserSortColumns="False"
+    SelectionMode="Single" HeadersVisibility="Column" RowHeight="28" GridLinesVisibility="None" Background="White"
+    BorderBrush="#B7CAD9" AlternatingRowBackground="#F3F8FC" SelectionChanged="Inspect">
+   <DataGrid.Columns>
+    <DataGridTextColumn Header="時刻" Binding="{Binding Clock}" Width="105"/>
+    <DataGridTextColumn Header="経路" Binding="{Binding Source}" Width="55"/>
+    <DataGridTextColumn Header="CH" Binding="{Binding Channel}" Width="78"/>
+    <DataGridTextColumn Header="要求 ID" Binding="{Binding RequestId}" Width="102"/>
+    <DataGridTextColumn Header="種類" Binding="{Binding Kind}" Width="85"/>
+    <DataGridTextColumn Header="データ HEX" Binding="{Binding Preview}" Width="2*"/>
+    <DataGridTextColumn Header="処理内容" Binding="{Binding Detail}" Width="3*"/>
+   </DataGrid.Columns>
+  </DataGrid>
+  <TextBlock Grid.Row="3" Margin="0,10,0,6" Text="選択した電文の詳細   /   UTF-8 は参考表示です" FontWeight="SemiBold"/>
+  <TextBox Grid.Row="4" x:Name="Info" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Padding="10" BorderThickness="0"/>
+  <TextBlock Grid.Row="5" Margin="0,10,0,0" Foreground="#47637C" Text="記録はこの画面を閉じると消えます。応答・通知は ECU での生成時点を示します。"/>
+ </Grid>
+</Border></Window>
+
+

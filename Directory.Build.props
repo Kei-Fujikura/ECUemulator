@@ -1,0 +1,6 @@
+<Project>
+  <PropertyGroup>
+    <!-- The .NET 8 SDK's Git reader cannot open this SHA-256 repository. -->
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
+  </PropertyGroup>
+</Project>

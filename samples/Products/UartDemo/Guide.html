@@ -1,0 +1,33 @@
+<!doctype html><html lang="ja"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>製品定義の編集 | ECU Simulator 05</title><style>body{max-width:980px;margin:auto;padding:24px;color:#15334a;font:16px/1.8 "Yu Gothic UI",sans-serif}h2{margin-top:2em;border-bottom:2px solid teal}pre,code{font:15px/1.55 Consolas,monospace;padding:3px;background:#edf3f7}pre{padding:14px;overflow:auto}td,th{border:1px solid #acc5d2;text-align:left;padding:8px}table{border-collapse:collapse;width:100%}th{background:#e3f5f2}a{color:#00685f}li{margin:6px 0}img{max-width:100%}</style>
+<h1>Excel で仮想 UART の製品動作を作る</h1>
+<p>製品ブック <a href="EcuModel.xlsx">EcuModel.xlsx</a> をコピーして編集します。配布版の Start-UartDemo.cmd は元の製品例を読み込みます。別のブックは「Excel を開く…」から指定します。URL 右の「仮想通信を開く」でブラウザーを開くと、その製品のコマンドを選択できます。製品を変更したらページを再読み込みしてください。</p>
+<img src="Product.png" alt="明るさ 42、モード 2 と電圧を表示する仮想 ECU">
+<h2>初めての変更</h2>
+<ol><li>コピーしたファイルの「内部変数」C7 を MY-CAMERA、「UART通信」B7 を <code>text:NAME?</code> に変更して保存します。</li>
+<li>「Excel を開く…」から変更したファイルを選びます。画面上の Model 表示を確認してください。失敗時は変更前の定義が残ります。説明欄とエラーのシート名・行を確認してください。</li>
+<li>配布フォルダーで <code>.\UartHost\UartHost.exe --text "NAME?"</code> を実行すると MY-CAMERA が返ります。ブラウザーでも NAME? を選んで送信できます。変更前の ID? は無応答になります。標準のホスト一括デモは元の製品例向けです。</li>
+<li>「内部変数」E8 を 80 にして読み直すと BRIGHT=81 は ERR、BRIGHT=80 は OK 80 になります。C8 の初期値と「UART通信」の定数は新しい範囲に収めます。</li></ol>
+<h2>ブック形式</h2>
+<p>シート名・列順・6 行目の見出しを維持します。7 行目以降に 1 行 1 件で追加します。値は固定値で記入し、Excel 数式、マクロ、C# は実行しません。英字の大文字小文字を区別します。セル両端の空白は除去します。数値に見える HEX、先頭ゼロを含む文字列はセル書式を「文字列」にしてから入力します。</p>
+<table><tr><th>シート</th><th>編集規則</th></tr>
+<tr><td>UART通信</td><td>A はチャンネル名、B はヘッダと終端を除いた要求、C は状態遷移のイベント、D は対象変数、E は操作、F は Set 用の定数、G は正常応答、H は拒否応答。H が空で Reject の場合は無応答です。同じチャンネル・同じイベントは同じ変数操作を使います。</td></tr>
+<tr><td>内部変数</td><td>変数名は半角英字か _ から始まる 64 文字以内の英数字と _。value と state は予約語。UInt8 は 0～255、Bool は 0/1、String は ROM の固定文字列です。数値に上下限を設定できます。RAM は書込み可能、ROM は読出し専用です。単位は表示用です。</td></tr>
+<tr><td>UART設定</td><td>各行にチャンネル名、ASCII / UTF-8 / shift_jis、受信ヘッダ・終端、固定本文長、送信ヘッダ・終端、受信間隔タイムアウト（10～60000 ms、空欄で 500）を指定。受信は終端か固定本文長が必須。固定長を指定した場合はその後に終端を確認します。例では UART2 本文 2 バイトに 03 を含められます。</td></tr>
+<tr><td>状態遷移</td><td>B4 は初期状態。D4 は従来の共通値。現在状態、イベント、引数の上下限（両端を含む）、次状態、従来の値の更新、出力を指定。数値入力なしは上下限を両方空欄にします。名前付き変数だけを使う場合は F 列 Keep とします。遷移先は A 列にも定義します。</td></tr>
+<tr><td>電圧ポート</td><td>ポート名、最小、最大、初期、ON 以上、OFF 以下を V で指定します。中間電圧では直前の判定を維持します。</td></tr>
+<tr><td>電圧遷移</td><td>現在状態、ON 条件、OFF 条件、次状態。複数ポート名はカンマ区切りで全条件を満たすと成立します。初期化と電圧設定時に評価します。電圧を使わないときは電圧関連の 2 シートを一緒に削除できます。</td></tr></table>
+<h2>値の更新と応答</h2>
+<ul><li>要求は <code>text:BRIGHT={value}</code> または <code>hex:02 {value}</code>。可変部分は 1 か所。文字列は半角数字 1～3 桁、バイナリは 1 バイトです。書込みの範囲は変数の上下限で制約します。</li>
+<li>操作 Keep は保持、Input は受信した数値の代入、Set は F 列の定数を代入します。Input と Set は数値 RAM が必要です。書込範囲外なら変数を変更せず拒否します。該当する状態の Silent は無応答を優先します。</li>
+<li>状態遷移の出力 Reply で変数操作を実行し、更新後の値を返します。Reject と Silent は名前付き変数を更新しません。状態遷移の次状態と従来の値の更新は表の指定に従います。拒否時に状態を維持する場合は次状態を現在状態と同じにしてください。該当する遷移行がない場合は Reject です。</li>
+<li>応答の <code>{value}</code> は対象数値変数の現在値、数値対象がないときは従来の共通値です。HEX では 1 バイト。テキストでは <code>{state}</code> や <code>{Model}</code>、<code>{Brightness}</code> のような変数名も使えます。ヘッダと終端は自動付加します。</li>
+<li>フレームが要求と一致しない場合や複数の要求に一致する場合は処理しません。入力途中は WebSocket 接続単位で保持します。</li></ul>
+<h2>機能を追加する例</h2>
+<p>「内部変数」の末尾に Gain、UInt8、10、0、30、RAM、dB を追加します。「UART通信」に次の 2 行を追加し、「状態遷移」にも各状態の GetGain と SetGain を追加してください。</p>
+<pre>UART1 | text:GAIN?        | GetGain | Gain | Keep  |   | text:GAIN={value} | text:ERR
+UART1 | text:GAIN={value} | SetGain | Gain | Input |   | text:OK {value}   | text:ERR</pre>
+<p>GetGain は上下限なし、SetGain は 0～255。次状態は現在状態と同じ、F 列 Keep、G 列は Active で Reply、Off で Silent、他では読み出し Reply と書き込み Reject にします。保存して読み直し、GAIN=25 と GAIN? を送ってください。画面の変数一覧にも Gain が加わります。</p>
+<h2>管理範囲</h2>
+<p>製品ブックの 3 シート（内部変数、UART設定、UART通信）はセットで使用し、仮想 UART の一覧を置換します。旧形式のブックや標準動作に戻すと channels.json の UART を使用します。物理 COM の設定は独立した JSON です。製品例には CAN と SOME/IP 用の Read/Write 行を定義していません。UART の動作確認には製品ブック、従来の仮想 CAN 試験には標準動作を選択します。</p>
+<p>電圧を 0 V にしただけでは RAM は消えません。「初期化」、製品ブックの再読込、プロセス再起動で初期値へ戻ります。永続化、汎用式、複数同時ステートマシン、任意スクリプトは今回の範囲外です。</p></html>

@@ -1,0 +1,51 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><title>進入・退出処理とマシン間連携</title>
+<style>body{max-width:1050px;margin:32px auto;padding:0 20px;color:#14364f;font:16px/1.85 "Yu Gothic UI",sans-serif}h2{margin-top:34px;border-bottom:2px solid #086a60}table{border-collapse:collapse;width:100%}td,th{padding:7px 12px;text-align:left;border-bottom:1px solid #ccdce8;vertical-align:top}th{background:#163b55;color:white}code,pre{background:#edf4fa;padding:3px 6px}pre{padding:16px;overflow:auto}img{width:100%}b{color:#07695f}</style>
+<h1>電源・起動・通信のマシンを連携させる</h1>
+<p>ECU 16　｜　Windows x64　｜　ホスト例 .NET Framework 4.8.1</p>
+<h2>1　初回の動作確認</h2>
+<ol><li>同梱 ZIP をすべて展開し、ほかのシミュレーターを閉じて <b>Start-ChainDemo.cmd</b> を開きます。起動直後は Off・Sleep・Offline です。実機は使いません。</li>
+<li><b>Run-ChainHost481.cmd</b> で仮想 CAN の電源 ON と UART の確認を順に実行します。MUTE 直後の TEST に ERR が返るのは、通信停止中の要求を意図どおり拒否した結果です。</li>
+<li>停止時点で INFO? は 0,0,1,2 です。再実行前に本体の「初期化」を押すとカウンタも戻ります。仮想電源の OFF だけでは回数を保持します。</li></ol>
+<table><tr><th>入力</th><th>Power</th><th>System</th><th>Link</th><th>応答・結果</th></tr>
+<tr><td>CAN 0x380 A001</td><td>IG</td><td>Awake › Starting</td><td>Offline</td><td>0x480 B001。IG 進入時に Wake を通知</td></tr>
+<tr><td>800 ms 経過</td><td>IG</td><td>Awake › Ready</td><td>Online</td><td>BootDone で Ready になり、Connect を通知</td></tr>
+<tr><td>INFO?</td><td>IG</td><td>Ready</td><td>Online</td><td>2,1,1,0。段階・準備完了・起動回数・受理回数</td></tr>
+<tr><td>TEST</td><td>IG</td><td>Ready</td><td>Online</td><td>OK 1</td></tr>
+<tr><td>MUTE → TEST</td><td>IG</td><td>Ready</td><td>Offline</td><td>Offline → ERR。受理回数は 1 のまま</td></tr>
+<tr><td>RESUME → TEST</td><td>IG</td><td>Ready</td><td>Online</td><td>Online → OK 2</td></tr>
+<tr><td>CAN 0x380 A000</td><td>Off</td><td>Sleep</td><td>Offline</td><td>0x480 B000。Shutdown → Disconnect の順に通知</td></tr></table>
+<p>本体だけで追う場合は CAN 欄の Ignition に 1 を入れて送信し、800 ms 後の図を確認します。0 で停止します。起動中に 0 を入力すると起動タイマーも解除されます。ホスト例は 1,200 ms 待ってから INFO? を送ります。タイマーを延ばした場合は CMD 内の --text-after の待ち時間も調整します。</p>
+<img src="Chain.png" alt="IG と Ready と Online が同時に成立し、内部イベント Connect が表示された遷移図">
+<h2>2　製品定義を編集する</h2>
+<p>本体の「入力支援」から「マシン間連携」を選び、ひな形を別名保存します。「状態遷移の編集」→「アクションを編集」で行を追加・変更できます。「状態遷移表に戻る」で切り替え、最後に「検証して別名保存」を押します。保存後は適用して本体で動作を確認します。「図で確認」の仮入力は遷移表だけを対象とするため、今回の式や内部イベントは実行されません。</p>
+<img src="Actions.png" alt="進入時・退出時・イベント受信時の処理を指定する画面">
+<p>既存ブックは「アクション」シートがある場合にボタンが表示されます。ない場合は Chain.xlsx の同名シートをコピーし、見出しを残して 7 行目以降を置き換えます。Excel の列名は互換性のため従来どおりです。条件式・式は文字列で入力します。セルの数式は使用しません。</p>
+<table><tr><th>列</th><th>入力内容</th></tr>
+<tr><td>A 現在状態</td><td>対象の子または親の状態名。ブック全体で一意にします。</td></tr>
+<tr><td>B イベント</td><td>@Entry で進入時、@Exit で退出時に動きます。通常イベントは状態遷移表の Reply 行に紐付きます。</td></tr>
+<tr><td>C 条件式</td><td>空欄なら無条件です。Require は条件が必須です。0 は偽、0 以外は真です。</td></tr>
+<tr><td>D 操作</td><td>Set は代入、Add は加算、Require は条件不成立で拒否、Emit は宛先マシンへのイベント通知です。</td></tr>
+<tr><td>E 変数</td><td>Set／Add は数値 RAM 変数名、Emit はマシン名、Require は空欄です。</td></tr>
+<tr><td>F 式</td><td>Set／Add は計算式、Emit は引数なしのイベント名、Require は空欄です。</td></tr></table>
+<h2>3　条件と進入・退出の規則</h2>
+<p>18 行目の Require は <code>State.IG &amp;&amp; State.Ready &amp;&amp; State.Online</code> です。これが成立した場合にだけ 19 行目で Calls を加算します。20 行目では <code>State.Awake &amp;&amp; State.Ready</code> を使い、親と子を同時に参照しています。ほかのマシンの状態も同じ書き方です。State. に続く名前は文字または _ から始め、文字・数字・_ を使います。英字は大文字と小文字を区別します。</p>
+<p>初期化では初期電圧を反映した各マシンの有効状態に、親から子の順で進入します。通常の状態変化では、各マシンの共通の祖先を除き、退出する子から親へ @Exit を実行します。次に採用されたイベントの通常アクションを実行して状態を更新し、新たに入る親から子へ @Entry を実行します。同じ状態への遷移は入退出を繰り返しません。退出と通常処理は遷移前の状態、進入処理は遷移後の状態を参照します。電圧による連続遷移も各段階の入退出を処理します。</p>
+<p>各段階では主マシン、次に副マシンの定義順、同じ状態とイベントの中ではシート行順に処理します。先の行の仮更新を後の行から参照できます。数値入力のある通常イベントでは Rx.Value が使えます。@Entry／@Exit には入力値がないため、必要な値は共有変数に保持します。</p>
+<h2>4　内部イベントと失敗時の扱い</h2>
+<p>Emit を指定した行で通知を予約します。現在のイベントについて全マシンの進入処理が完了した後、予約順に取り出します。通知からさらに発生した通知は末尾に追加します。外部の要求は従来どおり全マシンが対象ですが、内部イベントは E 列のマシンだけが受け取ります。外部への要求応答は元の要求に対する 1 件です。</p>
+<p>宛先の現在状態に引数なしの Reply 行がない場合、Require 不成立、変数の範囲外、演算異常、または 1 入力の内部通知が 32 件を超えた場合、処理を中止します。その入力での全マシンの状態と値、共有変数、電圧変更をまとめて取り消し、自発送信も行いません。外部要求には拒否応答を返します。既に経過した時間や消費済みのタイマー満了は巻き戻しません。初期化処理の失敗時は新しい製品定義を適用しません。</p>
+<p>明示的な Reject／Silent の遷移行は通常の遷移仕様に従います。状態や値を維持したい場合は同じ状態と Keep を指定してください。</p>
+<h2>5　連携の確認方法</h2>
+<p>単発で確認するときは展開先で以下を実行します。GET /api/v1/actions は直近 1 回の処理内容です。次の要求やタイマーで置き換わるため、調査したい動作の直後に読みます。GET の照会自体は内容を変更しません。</p>
+<pre>$client = ".\Host481\bin\Release\UartHost481.exe"
+&amp; $client --can-excel .\Products\ChainDemo\Chain.xlsx Ignition 1
+Start-Sleep -Milliseconds 1200
+Invoke-RestMethod http://127.0.0.1:51000/api/v1/machines
+Invoke-RestMethod http://127.0.0.1:51000/api/v1/actions
+&amp; $client --text MUTE
+&amp; $client --text TEST
+Invoke-RestMethod http://127.0.0.1:51000/api/v1/actions</pre>
+<p>正常時の rows は確定したアクションの行番号、events は内部イベント名・宛先・遷移元・遷移先・定義行です。拒否理由は issue に出ます。MUTE 後の TEST ではアクション!C18 の条件不成立を確認できます。保存結果の再現には、編集したブックを Start-ChainDemo.cmd と Run-ChainHost481.cmd の両方にドロップします。</p>
+<h2>6　実装の分担</h2>
+<p>Ecu.StateMachine はマシンを指定したイベント処理、状態管理と巻き戻しを担当します。Excel の条件式、アクション、タイマー、内部通知の処理は Ecu.Uart の ExcelProduct が担当し、仮想 CAN と UART から共用しています。単体の状態遷移ライブラリだけではアクションシートを実行しません。別アプリでこの処理を使うときは ExcelProduct.Load で読み、Machine の生成後に Initialize を呼び出し、外部イベント、時刻更新、電圧変更を直列に渡します。</p></html>
+

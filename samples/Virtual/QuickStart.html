@@ -1,0 +1,28 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><title>ECU 09 ｜ 仮想 UART の初回接続</title>
+<style>body{max-width:970px;margin:32px auto;padding:0 18px;font:16px/1.85 "Yu Gothic UI",sans-serif;color:#163b55}h2{border-bottom:2px solid #08766a}code,pre{background:#eef4fa;padding:3px 6px}img{width:100%}td,th{padding:7px 12px;border-bottom:1px solid #ccdce8;text-align:left}b{color:#086a60}</style>
+<h1>仮想 UART を机上で試す ｜ ECU 09</h1>
+<p>Windows x64 用のホスト同梱 ZIP をすべて展開します。本体は .NET 8 同梱、ホスト例には .NET Framework 4.8.1 が必要です。実機・COM ペア・ゲートウェイは使いません。</p>
+<h2>1　同梱の製品例を動かす</h2>
+<ol><li>他のシミュレーターを閉じて <b>Start-Monitor.cmd</b> をダブルクリックします。モニターの後ろの本体で Packet.xlsx と Active を確認します。初期設定は 127.0.0.1 のポート 51000 です。</li>
+<li><b>Run-PacketHost481.cmd</b> を開きます。9 項目の一括書込、読戻し、わざと配列長を壊した書込、再読込を行います。最後に Packet round trip and rollback OK と Completed. が出れば成功です。</li>
+<li>検索欄に <code>Reject</code> を入れ、応答行を選びます。詳細の「データ構造!15 Blob 長さ不正」は想定した拒否です。Sequence が 4000000000 のままなら先頭の値も保護されています。検索を消して全件に戻します。</li></ol>
+<p>次は画面試験の例です。後半の HTTP は下記の切り分け用に追加送信したものです。</p><img src="Monitor.png" alt="要求と応答、配列長不正、未完、破棄、検査値不一致">
+<h2>2　自分の定義に置き換える</h2>
+<p>Products/PacketDemo/Packet.xlsx を別名でコピーします。テキスト主体なら Products/UartDemo/EcuModel.xlsx から始めます。配布版の各フォルダー内の Guide.html に列の意味があります。最初は変数の初期値だけを変更し、Excel で保存します。起動中は「Excel を開く」でコピーを選択し、以降は保存後「再読込」を押します。次回はそのファイルを Start-Monitor.cmd にドロップできます。</p>
+<p><b>再読込は成功時に状態・変数・タイマー・受信途中のデータを初期化します。</b>ホスト送信を止めてから行います。読込失敗時は本体下部の理由と、現在選択中のファイル名を確認します。定義を切り替えたらモニターを消去し、ホストを再接続します。</p>
+<p>ホスト例は同梱の定義専用です。電文構造を変えたら Host481/PacketSample.cs も合わせます。自社ホストを接続する前に「仮想通信を開く」または Postman で単発要求を試せます。次は Packet.xlsx の UART1 に INFO? と CR LF を送る例です。</p>
+<pre>POST http://127.0.0.1:51000/api/v1/exchange
+Content-Type: application/json
+
+{"requestId":"try-1","channel":"UART1","type":"uart.tx","data":"494E464F3F0D0A"}</pre>
+<p>応答行を選んで下段の UTF-8 を確認します。バイナリは HEX を使います。UART2 に変更し data に AA55、FFFF、AA550001100003 を順に指定すると、未完、破棄、検査値不一致を再現できます。</p>
+<h2>3　応答がないとき</h2>
+<table><tr><th>表示</th><th>確認点</th></tr>
+<tr><td>行が出ない</td><td>記録再開、検索解除、ポート、送信先、JSON を確認。接続前の失敗や JSON 解析前後のエラーは HTTP 応答も確認します。</td></tr>
+<tr><td>未完</td><td>終端と本文長を確認。HTTP は 1 要求内で完結、分割送信は同じ WebSocket・同じ CH で行います。</td></tr>
+<tr><td>破棄・無応答</td><td>ヘッダ、終端、検査値、コマンド、現在状態の無応答設定を確認します。</td></tr>
+<tr><td>応答／Reject</td><td>拒否応答も「応答」です。詳細の状態遷移行、項目名、範囲、配列長を確認します。</td></tr></table>
+<h2>記録の範囲と機密情報</h2>
+<p>対象は仮想 UART のみ。要求は受信単位、応答は組み立てたフレーム単位です。分割時は最後の要求 ID に応答が付きます。通知は購読者の有無にかかわらず ECU で生成した時点を表示します。応答も遅延設定適用前で、ホストへの到達確認や遅延測定には使えません。</p>
+<p>記録停止中も通信は続きます。最新 1,000 行かつ HEX 合計 400 万文字まで保持し、古い行から除外します。閉じると記録は失われます。「表示分を保存」は検索後の全行を押した時点で JSON Lines に保存します。電文や要求 ID はマスクされません。保存先と共有範囲に注意してください。</p>
+</html>

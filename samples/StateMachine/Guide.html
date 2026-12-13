@@ -1,0 +1,69 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><title>Excel で動かすダミー ECU</title>
+<style>body{font:16px/1.8 "Yu Gothic UI",sans-serif;max-width:890px;margin:28px auto;padding:0 20px;color:#173650}
+h2{border-bottom:2px solid #08786c}aside{padding:16px;background:#e0f5ef}td,th{border:1px solid #bbccdd;padding:8px;text-align:left;vertical-align:top}th{background:#e7f0fa}table{border-collapse:collapse}code,pre{background:#edf3fa;padding:3px}pre{padding:12px;overflow:auto}</style>
+<h1>ECU シミュレーター 04</h1>
+<aside>仮想電圧を試すには、起動後に <b>電圧サンプル</b> を押します。ゲートウェイや実機は不要です。ここに示す電圧、しきい値、動作はすべて架空のシミュレーション用です。実際の製品の電気仕様には使えません。</aside>
+<h2>電圧から状態を切り替える</h2>
+<p>Power.xlsx を読み込むと、状態と各ポートが画面に表示されます。スライダーはすぐに反映されます。数値欄は黄色が未適用です。「適用」または Enter で反映します。最小・最大ボタンは表で指定した電圧に切り替えます。</p>
+<table><tr><th>操作順</th><th>状態</th><th>読み出し</th><th>書き込み</th></tr>
+<tr><td>初期化（両方 0 V）</td><td>Off</td><td>無応答</td><td>無応答</td></tr>
+<tr><td>BATT を 12.5 V</td><td>Standby</td><td>現在値を返信</td><td>拒否</td></tr>
+<tr><td>ACC を 12 V</td><td>Active</td><td>現在値を返信</td><td>更新して返信</td></tr>
+<tr><td>ACC を 7 V に下げる</td><td>Active</td><td colspan="2">直前の ON を維持</td></tr>
+<tr><td>ACC を 6 V に下げる</td><td>Standby</td><td colspan="2">ACC が OFF になる</td></tr>
+<tr><td>BATT を 0 V</td><td>Off</td><td colspan="2">ACC にかかわらず停止</td></tr></table>
+<p>「模擬 CAN 書込み」で各状態の動作を比較できます。SOME/IP も同じ状態を使います。右上の応答モードは通常応答にしてください。Off は通信動作の模擬で、アプリと UDP ソケットは動作を続けます。周期受信数は受信フレームの累計で、Off でも増えます。値は電圧低下時も保持します。</p>
+<img style="width:100%" src="Voltage.png" alt="BATT 12.5 V と ACC 12 V で Active になった画面">
+<p>上段は現在の状態と直近の状態変化です。状態が変わらない通信や電圧入力で理由は消えません。下段には直近の通信イベントが表示されます。「初期化」は現在の表で電圧と状態・通信データを初期値に戻し、「標準に戻す」は表を解除します。起動時は従来どおり電圧なしの標準動作です。</p>
+<h2>Power.xlsx の編集方法</h2>
+<ol><li>別名でコピーし、シート名と 6 行目の見出しを維持してください。7 行目からデータを入力します。保存後、「Excel を開く」で選び直します。再読込に成功すると状態と電圧が初期化されます。</li>
+<li>「電圧ポート」でポート名、最小 V、最大 V、初期 V、ON 以上 V、OFF 以下 V を設定します。最小 ≦ OFF ＜ ON ≦ 最大です。ON 以上で ON、OFF 以下で OFF、その間は直前の判定を保ちます。初期電圧がその間なら OFF です。名前は半角カンマを含めず、重複を避けます。</li>
+<li>「電圧遷移」で現在状態、ON が必要な名前、OFF が必要な名前、次状態を指定します。名前は半角カンマ区切りで全条件の AND 判定です。空欄の条件は無視します。同じ状態で複数行が同時に成立する設定は読み込めません。</li>
+<li>「状態遷移」では各状態の Read と Write の動作を定義します。状態名は大文字小文字を一致させます。通信イベントと電圧イベントは別に評価します。電圧側は初期化時と電圧設定時に、次に成立する行がなくなるまで遷移します。循環した場合は適用前の状態と電圧を保持します。</li></ol>
+<p><b>IGN ポートを追加する例</b>　「電圧ポート」の 9 行目 A～F に IGN、0、16、0、9、7 を記入します。これだけで画面に IGN が増えます。例として「電圧遷移」の B8 と B9 を BATT,ACC,IGN に変更し、13 行目に Off ／ BATT,ACC ／ IGN ／ Standby、14 行目に Active ／ BATT,ACC ／ IGN ／ Standby を追加してください。ACC が ON でも IGN が OFF なら待機します。元の 7・11 行目は ACC が OFF の場合に引き続き機能します。</p>
+<h2>共通ライブラリでの電圧入力</h2>
+<pre>var ecu = new Machine(ExcelTable.Load("Power.xlsx"));
+ecu.SetVoltage("BATT", 12.5m);
+var step = ecu.SetVoltage("ACC", 12m);
+Console.WriteLine(step.After.State);  // Active
+foreach (var pin in ecu.Inputs)
+    Console.WriteLine($"{pin.Port.Name} {pin.Volts} V {pin.IsOn}");</pre>
+<p>電圧入力はステートマシン共通ライブラリ内の状態を更新します。物理回路、遅延、ノイズや電圧降下波形は計算しません。以下の旧形式の例は電圧ポートを持たず、従来どおり使えます。</p>
+<h2>Level.xlsx で通信による状態遷移を試す</h2>
+<aside>Ecu.Simulator.exe の「遷移表を開く」で Level.xlsx を選択します。読み込みは PC 内で完結します。Excel のインストールは不要です。配布した表は架空のレベル調整器の例です。</aside>
+<h2>通信方式をまたいで試す</h2>
+<p>Ecu.Simulator.exe を先に起動し、ゲートウェイ側の Start-Loopback.cmd で HostSample.exe を開いて「1 通信開始」を押します。表を選択するまでは標準動作です。読み込みに成功すると初期状態 Ready、値 20、通常応答になります。SOME/IP の入力はホスト側、模擬 CAN の入力はシミュレーター側です。</p>
+<table><tr><th>操作</th><th>結果</th><th>対応する行</th></tr>
+<tr><td>90 を入力し「3 書き込む」</td><td>SOME/IP で 90 を記憶し Hold に入る</td><td>9</td></tr>
+<tr><td>75 を入力し「3 書き込む」</td><td>ECU が拒否。値は 90 のまま。HTTP 200 でも returnCode は 1</td><td>12</td></tr>
+<tr><td>「模擬 CAN 読出し」</td><td>同じ 90 が返る。0x421 のデータは 00 5A</td><td>10</td></tr>
+<tr><td>0 を入力し「模擬 CAN 書込み」</td><td>Ready に戻り値は 0。応答は 00 00</td><td>11</td></tr>
+<tr><td>「4 再読込」</td><td>SOME/IP から値 0 を確認</td><td>7</td></tr></table>
+<p>中央に状態、直近の遷移、出力と表の行番号が表示されます。模擬 CAN はメモリ内のフレーム変換で、通信開始前や停止後も操作できます。HTTP 応答はホスト画面に表示されます。右上の無応答とエラーの選択は SOME/IP に限り表の処理に優先し、状態を変えません。周期 Heartbeat は表を通りません。</p>
+<h2>Excel でしきい値を変える</h2>
+<p>Level.xlsx を別名でコピーし、D8 を 79、C9 を 80 に変えて保存します。アプリで変更した表を開き直すと 80 から Hold になります。片方しか変えない場合は重複や抜けが発生します。読み込み失敗時は前の表と状態を維持します。ファイルを保存しただけでは反映しません。</p>
+<ul><li>シート名は「状態遷移」。B4 は初期状態、D4 は初期値。列名のある 6 行目は固定です。7 行目以降に 1 条件 1 行で追加します。空行は無視します。非表示行も有効です。</li>
+<li>A 列は現在状態、B 列はイベント名。C・D 列は最小値と最大値で両端を含みます。入力なしは両方空欄です。空欄と数値 0 は異なります。</li>
+<li>E 列は次状態。すべての遷移先は A 列にも定義してください。状態名・イベント名は大文字小文字を区別します。行順による優先はありません。</li>
+<li>F 列は Keep で保持、Input で入力を記憶。G 列は Reply で更新後の値を返し、Reject でエラー、Silent で無応答です。いずれも E・F 列の変更を適用してから出力します。拒否時に変更しない場合は同一状態と Keep を指定します。H 列は自由記載です。</li>
+<li>このデモでは各状態に Read（範囲なし）と Write（整数 0～100 の全域）を定義します。数式・マクロ・外部参照の実行はありません。A～G 列の設定は数式を使わず固定値で入力します。</li>
+<li>再読込と「標準に戻す」は状態と値を初期化します。ホストの「5 停止」は SOME/IP 通信だけを止めます。シミュレーターを閉じると状態と選択ファイルは保持されません。</li></ul>
+<h2>別の通信アプリへ組み込む</h2>
+<p>.NET 8 の Ecu.StateMachine.dll を参照するか Ecu.StateMachine.csproj をプロジェクト参照します。SOME/IP、WPF、Excel COM、CAN ドライバーへの依存はありません。</p>
+<pre>using Ecu.StateMachine;
+var table = ExcelTable.Load("Level.xlsx");
+var ecu = new Machine(table);
+Transition written = ecu.Apply("Write", 90);
+Transition read = ecu.Apply("Read");
+Console.WriteLine(read.After.Value);  // 90</pre>
+<p>機器ごとに Machine を 1 個作ります。同じ機器に接続する各通信処理には同じインスタンスを渡してください。同じ表を使っても別インスタンスなら値は独立します。イベントはロック内で 1 件ずつ処理し、応答は戻り値から作ります。同時着信の通信方式別の優先順位は設けていません。</p>
+<table><tr><th>入力元</th><th>Read</th><th>Write</th><th>出力の例</th></tr>
+<tr><td>SOME/IP 体験版</td><td>1234 / 0001</td><td>1234 / 0002、1 byte</td><td>Response または Error、Silent は返信しない</td></tr>
+<tr><td>模擬 CAN</td><td>ID 0x320、0 byte</td><td>ID 0x321、1 byte</td><td>ID 0x421、結果 00 または 01 と現在値。Silent は出力なし</td></tr></table>
+<p>CAN の ID とバイト配列はこのサンプルの取り決めです。VirtualCan.cs の Receive と Encode を参照してください。実バスではお使いの API でフレームを送受信します。シミュレーター配布版では「COM 通信…」から同じ状態を操作できます。設定方法は Uart フォルダーの Guide.html にあります。</p>
+<p>共通ライブラリでは任意のイベント名と符号付き 32 ビット整数 1 個を使えます。入力なしのイベントと数値範囲付きのイベントを区別します。該当行がなければ変化なし、Reject、Row は null。タイマーは呼び出し側で発火させてください。複数の独立変数、内部タイマー、階層状態、任意スクリプトは未実装です。新しいイベントを外部通信に結び付ける際は変換側にも対応が必要です。</p></html>
+
+
+
+
+

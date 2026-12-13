@@ -1,0 +1,12 @@
+{
+  "Name": "混在 / STX ETX",
+  "BaudRate": 19200, "DataBits": 8, "Parity": "Even", "StopBits": "One",
+  "Encoding": "UTF-8",
+  "RxHeaderHex": "02", "RxTerminatorHex": "03",
+  "TxHeaderHex": "02", "TxTerminatorHex": "03",
+  "Rules": [
+    { "Request": "text:GET", "Event": "Read", "Reply": "hex:81 {value}", "Reject": "hex:FF", "TxHeaderHex": "AA", "TxTerminatorHex": "" },
+    { "Request": "hex:11", "Event": "Read", "Reply": "text:現在値={value}", "Reject": "text:NG" },
+    { "Request": "text:SET={value}", "Event": "Write", "Reply": "text:OK", "Reject": "text:NG" }
+  ]
+}

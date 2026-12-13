@@ -1,0 +1,113 @@
+{
+  "info": {
+    "name": "EcuSimulator | はじめの通信",
+    "description": "StarterSeries.xlsx の CAM-01 専用。値を書き換え、ECU を初期化します。",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base",
+      "value": "http://127.0.0.1:51000/api/v1"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 チャンネル一覧",
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/channels",
+        "header": []
+      }
+    },
+    {
+      "name": "02 現在の定義を確認",
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/uart/examples",
+        "header": []
+      }
+    },
+    {
+      "name": "03 SET=42",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/exchange",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"version\": 1,\n  \"requestId\": \"set-42\",\n  \"channel\": \"UART1\",\n  \"type\": \"uart.tx\",\n  \"data\": \"5345543D34320D0A\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "04 GET?",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/exchange",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"version\": 1,\n  \"requestId\": \"get-42\",\n  \"channel\": \"UART1\",\n  \"type\": \"uart.tx\",\n  \"data\": \"4745543F0D0A\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "05 変数 Level の確認",
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/variables",
+        "header": []
+      }
+    },
+    {
+      "name": "06 初期化",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/ecu/reset",
+        "header": []
+      }
+    },
+    {
+      "name": "07 GET? 初期値 10",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/exchange",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"version\": 1,\n  \"requestId\": \"get-10\",\n  \"channel\": \"UART1\",\n  \"type\": \"uart.tx\",\n  \"data\": \"4745543F0D0A\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ECU Simulator 06　条件式と時間制御</title><style>body{max-width:980px;margin:auto;padding:24px;color:#15334a;font:16px/1.8 "Yu Gothic UI",sans-serif}h2{margin-top:2em;border-bottom:2px solid teal}pre,code{font:15px/1.55 Consolas,monospace;padding:3px;background:#edf3f7}pre{padding:14px;overflow:auto}td,th{border:1px solid #acc5d2;text-align:left;padding:8px}table{border-collapse:collapse;width:100%}th{background:#e3f5f2}a{color:#00685f}li{margin:6px 0}img{max-width:100%}</style>
+<h1>時間制御を仮想 UART で試す</h1>
+<p>架空の ECU に起動時間と通信監視を設定し、入力値の演算を試します。製品固有の条件と時刻は <a href="Timed.xlsx">Timed.xlsx</a> に定義しています。専用 DLL、実 COM、Excel のインストールは実行時に不要です。</p>
+<h2>1　付属のホストで動かす</h2>
+<ol><li>配布 ZIP をすべて展開して <b>Start-TimerDemo.cmd</b> を実行します。既に本体を開いている場合は「時間制御例」を押します。表示は Timed.xlsx、Idle、BATT 12.5 V です。</li>
+<li>同じフォルダーで <b>Run-TimerHost.cmd</b> を実行します。ホストは仮想 UART1 に ASCII と CR LF を送り、応答を確認します。実行中は本体の電圧や定義を変更しないでください。</li>
+<li>約 5 秒後に <code>Timed demo completed.</code> が出れば完了です。最終状態は Lost、Result は 0 です。「初期化」で全変数と電圧を初期値に戻せます。</li></ol>
+<img src="Timed.png" alt="Active で Watchdog と Tick の残り時間、Raw 42 と Result 89 を表示">
+<table><tr><th>ホストの動作</th><th>結果</th></tr>
+<tr><td>STOP → START</td><td>Idle → Booting。起動中の SCALE=42 は ERR</td></tr>
+<tr><td>2.2 秒待ち、STATE?</td><td>Boot の満了後なので Active</td></tr>
+<tr><td>SCALE=42 → SCALE=101 → OUT?</td><td>OUT=89 → ERR → OUT=89。拒否した要求は Raw も Result も更新しません。</td></tr>
+<tr><td>0.9 秒待って PING</td><td>PONG。Watchdog が 2 秒に戻ります。</td></tr>
+<tr><td>さらに 1.2 秒後に STATE? と COUNT?</td><td>Active。Counter は 250 ms ごとに変化します。読出しで Watchdog は延長されません。</td></tr>
+<tr><td>さらに 1.1 秒後に STATE? と OUT?</td><td>最後の PING から 2 秒を超えたため Lost、OUT=0。次の START で再起動できます。</td></tr></table>
+<p>時間の設定や期待値を変更するとこの一括デモは途中で止まる場合があります。手動確認には「仮想通信を開く」で要求を選ぶか、配布先から次を実行します。監視時間が短い場合は下表の C8 を 30000 にしたコピーを読み込んでください。</p>
+<pre>.\UartHost\UartHost.exe --text START
+.\UartHost\UartHost.exe --text STATE?
+.\UartHost\UartHost.exe --text SCALE=42
+.\UartHost\UartHost.exe --text PING</pre>
+<h2>2　Excel の編集例</h2>
+<p>ブックをコピーして固定値で編集し、保存後に「Excel を開く…」で再読込します。読み込み成功時は状態とタイマーが初期化されます。シート名・列名・6 行目の見出しは維持します。従来の製品例には追加シートは不要です。</p>
+<table><tr><th>シートとセル</th><th>試す変更</th><th>確認点</th></tr>
+<tr><td>タイマー C7</td><td>2000 → 5000</td><td>起動待ちが 5 秒になる</td></tr>
+<tr><td>タイマー C8</td><td>2000 → 500</td><td>Active への進入または最後の PING から 500 ms で Lost</td></tr>
+<tr><td>タイマー C9</td><td>250 → 1000</td><td>カウンタが 1 秒ごとに進む</td></tr>
+<tr><td>アクション C7</td><td><code>BATT.Voltage &gt;= 12 &amp;&amp; Rx.Value &lt;= 80</code></td><td>BATT 11.5 V では動作中でも SCALE が拒否される</td></tr>
+<tr><td>アクション F8</td><td><code>Raw + Offset</code></td><td>SCALE=42 で OUT=47</td></tr>
+<tr><td>内部変数 C9</td><td>5 → 10</td><td>元の計算式では SCALE=42 で OUT=94</td></tr></table>
+<h2>3　アクションの定義規則</h2>
+<p>現在状態とイベントを「状態遷移」の行に合わせます。出力 Reply の場合に、UART通信 の Input / Set を一時反映し、同じ状態とイベントのアクションを上から実行します。後の行では前の行の結果を参照できます。最後まで成功すると状態遷移と変数更新が確定し、応答を作成します。</p>
+<ul><li><b>Require</b> は C 列の条件が偽なら要求全体を拒否します。E・F 列は空欄です。</li>
+<li><b>Set</b> は E 列の変数に F 列の式の結果を代入します。<b>Add</b> は同じ形式で加算します。C 列が空欄なら常に実行し、条件が偽ならその行だけ飛ばします。</li>
+<li>書込み先は数値 RAM のみ。範囲外、整数にできない小数、ゼロ除算、桁あふれでは途中の変更を破棄し、状態も維持します。例えば HighCount が 255 の場合、次の加算を伴う要求は拒否されます。理由は本体上部に表示します。</li></ul>
+<p>式は先頭に = を付けない文字列です。使える項目は数値変数名、引数のある要求の Rx.Value、ポート名に続く .Voltage と .On（1 または 0）。数値は十進数で小数点にはピリオドを使います。0 が偽、他は真です。優先順は括弧、単項 ! + -、乗除剰余 * / %、加減 + -、比較 &lt; &lt;= &gt; &gt;=、等価 == !=、論理積 &amp;&amp;、論理和 || です。論理演算は短絡評価します。上限は 512 文字、128 トークンです。Excel 関数、マクロ、C# スクリプトは実行しません。</p>
+<h2>4　タイマーの定義規則</h2>
+<p>状態に入った時点でその状態の全タイマーを起動し、退出時に解除します。同じ状態に留まる場合は、F 列で指定した仮想 UART イベントが Reply に成功したときだけ該当タイマーを再始動します。名前は英字または _ で始まる半角英数字と _ で一意にします。時間は 10～86400000 ms。OneShot は 1 回、Periodic は繰り返しです。</p>
+<p>満了イベントは UART と別名にし、該当状態に引数なし・Reply の状態遷移行を用意します。満了による外部 UART 送信はありません。満了時のアクションが拒否された場合、単発タイマーは消費され、周期タイマーは次の周期に進みます。Windows の時刻監視は約 10 ms 周期で、厳密な実時間は保証しません。処理が遅れて複数周期が経過した場合は 1 回だけ実行し、次の予定時刻へ進みます。</p>
+<p>状態確認は <code>GET http://127.0.0.1:51000/api/v1/timers</code> で行えます。timers 配列に name、event、remainingMs、mode が入り、issue に直近の条件・演算エラーが入ります。次の仮想 UART 要求で issue はクリアされます。値の確認は /api/v1/variables を使います。</p>
+<p>従来版の操作は Start-UartDemo.cmd と Run-UartHost.cmd を使用します。タイマーと条件式は Excel 製品の仮想 UART 向けです。COM、CAN、SOME/IP へのアクション連携、周期フレーム送信、複数並列ステートマシンは未対応です。</p></html>

@@ -1,0 +1,233 @@
+{
+  "info": {
+    "name": "ECU Simulator 04",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base",
+      "value": "http://127.0.0.1:51000/api/v1"
+    }
+  ],
+  "item": [
+    {
+      "name": "状態",
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/ecu",
+        "header": []
+      }
+    },
+    {
+      "name": "チャンネル一覧",
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/channels",
+        "header": []
+      }
+    },
+    {
+      "name": "電圧一覧",
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/ports",
+        "header": []
+      }
+    },
+    {
+      "name": "初期化",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/ecu/reset",
+        "header": []
+      }
+    },
+    {
+      "name": "電圧サンプル BATT",
+      "request": {
+        "method": "PUT",
+        "url": "{{base}}/ports/BATT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"voltage\": 12.5\n}"
+        }
+      }
+    },
+    {
+      "name": "電圧サンプル ACC",
+      "request": {
+        "method": "PUT",
+        "url": "{{base}}/ports/ACC",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"voltage\": 12\n}"
+        }
+      }
+    },
+    {
+      "name": "UART で 42 を書く",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/exchange",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"requestId\": \"demo-1\",\n  \"type\": \"uart.tx\",\n  \"channel\": \"UART1\",\n  \"data\": \"53 45 54 20 34 32 0D 0A\"\n}"
+        }
+      }
+    },
+    {
+      "name": "UART で値を読む",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/exchange",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"requestId\": \"demo-2\",\n  \"type\": \"uart.tx\",\n  \"channel\": \"UART1\",\n  \"data\": \"47 45 54 0D 0A\"\n}"
+        }
+      }
+    },
+    {
+      "name": "バイナリ UART で読む",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/exchange",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"requestId\": \"demo-3\",\n  \"type\": \"uart.tx\",\n  \"channel\": \"UART2\",\n  \"data\": \"AA55010003\"\n}"
+        }
+      }
+    },
+    {
+      "name": "混在 UART で読む",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/exchange",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"requestId\": \"demo-4\",\n  \"type\": \"uart.tx\",\n  \"channel\": \"UART3\",\n  \"data\": \"0247455403\"\n}"
+        }
+      }
+    },
+    {
+      "name": "CAN で読む",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/exchange",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"requestId\": \"demo-5\",\n  \"type\": \"can.tx\",\n  \"channel\": \"CAN1\",\n  \"id\": \"0x320\",\n  \"data\": \"\"\n}"
+        }
+      }
+    },
+    {
+      "name": "CAN で 75 を書く",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/exchange",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"requestId\": \"demo-6\",\n  \"type\": \"can.tx\",\n  \"channel\": \"CAN1\",\n  \"id\": \"0x321\",\n  \"data\": \"4B\"\n}"
+        }
+      }
+    },
+    {
+      "name": "CAN FD で読む",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/exchange",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"requestId\": \"demo-7\",\n  \"type\": \"can.tx\",\n  \"channel\": \"CAN2\",\n  \"id\": \"0x320\",\n  \"fd\": true,\n  \"data\": \"\"\n}"
+        }
+      }
+    },
+    {
+      "name": "SOME/IP で読む",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/exchange",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"requestId\": \"demo-8\",\n  \"type\": \"someip.request\",\n  \"channel\": \"ETH1\",\n  \"serviceId\": \"0x1234\",\n  \"instanceId\": \"0x0001\",\n  \"methodId\": \"0x0001\",\n  \"payload\": \"\"\n}"
+        }
+      }
+    },
+    {
+      "name": "SOME/IP RAW で読む",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/exchange",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"requestId\": \"demo-9\",\n  \"type\": \"someip.raw\",\n  \"channel\": \"ETH1\",\n  \"data\": \"12340001000000080001000201010000\"\n}"
+        }
+      }
+    }
+  ]
+}

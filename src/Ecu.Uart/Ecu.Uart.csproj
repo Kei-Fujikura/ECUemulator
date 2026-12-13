@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="System.IO.Ports" Version="8.0.0" GeneratePathProperty="true"/>
+    <None Include="$(PkgSystem_IO_Ports)/LICENSE.TXT" Link="Uart/System.IO.Ports-LICENSE.txt" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true"/>
+    <ProjectReference Include="../Ecu.StateMachine/Ecu.StateMachine.csproj"/>
+  </ItemGroup>
+</Project>
+

@@ -1,0 +1,76 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>検査ホストへの組込み | .NET Framework 4.8.1</title><style>body{max-width:980px;margin:auto;padding:24px;color:#15334a;font:16px/1.8 "Yu Gothic UI",sans-serif}h2{margin-top:2em;border-bottom:2px solid teal}pre,code{font:15px/1.55 Consolas,monospace;padding:3px;background:#edf3f7}pre{padding:14px;overflow:auto}td,th{border:1px solid #acc5d2;text-align:left;padding:8px}table{border-collapse:collapse;width:100%}th{background:#e3f5f2}a{color:#00685f}li{margin:6px 0}img{max-width:100%}</style>
+<h1>検査ホストで仮想 UART を使う</h1>
+<p>Windows、Visual Studio 2022、.NET Framework 4.8.1、C# 7.3 用です。ECU Simulator 08 と同一 PC で使います。ホストとシミュレーターは独立したプロセスで、送受信するのは WebSocket 上の JSON です。ホスト側の NuGet パッケージ、専用 DLL、仮想 COM、.NET 8 SDK は不要です。</p>
+<h2>1　ビルドせずに動作を確認する</h2>
+<p>同梱版 ZIP をフォルダーごと展開します。表の各行から一組を選び、左のファイルを起動後、状態と仮想通信の URL を確認してから右のファイルを実行してください。別の組を試す前に本体を閉じてください。ホスト単体 ZIP の場合は、Start-*.cmd に既存のシミュレーター 08 を使います。</p>
+<table><tr><th>シミュレーターの起動</th><th>本体の初期表示</th><th>4.8.1 サンプル</th><th>確認する内容</th></tr>
+<tr><td>Start-PacketDemo.cmd</td><td>Packet.xlsx / Active</td><td>Run-PacketHost481.cmd</td><td>9 項目の一括送受信と不正な長さの拒否</td></tr>
+<tr><td>Start-UartDemo.cmd</td><td>EcuModel.xlsx / Active</td><td>Run-UartHost481.cmd</td><td>ID?、書き込み、拒否、バイナリ読出し</td></tr>
+<tr><td>Start-TimerDemo.cmd</td><td>Timed.xlsx / Idle</td><td>Run-TimerHost481.cmd</td><td>起動待ち、演算、PING、監視タイムアウト</td></tr>
+<tr><td>Start-StreamDemo.cmd</td><td>Stream.xlsx / Idle</td><td>Run-StreamHost481.cmd</td><td>2 チャンネルの通知と通常応答を同時に受信</td></tr></table>
+<p>最後に Completed. が出れば終了です。デモは付属製品の状態と変数を変更します。Stream の場合、起動完了の Ready と周期通知の CountTick が出て、UART1 の SCALE=42 に対する OUT=89 と UART2 の CRC 付き読出し結果 55AA029059AD8A03 が表示されます。</p>
+<p>一括通信の引数は --packet です。<a href="PacketSample.cs">PacketSample.cs</a> は製品別の電文生成・解析例です。LE は BinaryWriter と BinaryReader、BE は上位バイトから個別に処理します。UTF-8 の文字数とバイト数を区別し、可変長の長さをバイト数で設定します。実際の検査ホストでは製品仕様に合わせてこの部分を変更します。既存の VirtualUartClient481.cs はそのまま使用できます。</p>
+<h2>2　Visual Studio で開く</h2>
+<p>Host481 フォルダーの UartHost481.sln を VS2022 で開きます。ターゲットは .NET Framework 4.8.1 です。ターゲットが見つからない場合は開発 PC に 4.8.1 のターゲットパックを追加します。既定は Any CPU。最初は Start-UartDemo.cmd を使い、ホスト側を F5 で開始します。タイマー例と通知例の引数はそれぞれ --timed と --stream です。</p>
+<p>コマンドを 1 件ずつ試すには Host481 フォルダーで次を実行します。最初の製品例向けです。--text は UART1 に UTF-8 と CR LF を送ります。--hex は指定したバイトをそのまま送ります。</p>
+<pre>.\bin\Release\UartHost481.exe --text "BRIGHT=42"
+.\bin\Release\UartHost481.exe --text "BRIGHT?"
+.\bin\Release\UartHost481.exe --hex UART2 "AA 55 01 00 03"</pre>
+<h2>3　既存ホストへ組み込む</h2>
+<ol><li><a href="VirtualUartClient481.cs">VirtualUartClient481.cs</a> を「追加」→「既存の項目」からプロジェクトに加えます。<a href="Program.cs">Program.cs</a> は独立したデモ専用です。</li>
+<li>「参照の追加」→「アセンブリ」→「フレームワーク」で System.Runtime.Serialization と System.Xml を参照します。System と System.Core も使用します。新しい NuGet パッケージはありません。</li>
+<li>実 COM と仮想 UART の選択は通信アダプターで行います。既存の送信フレーム生成と受信解析には、ヘッダから終端までの byte[] をそのまま渡せます。仮想 UART 接続には COM 番号やボーレートが不要です。</li></ol>
+<pre>using System;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using UartHost481;
+
+// 既存フォームまたは通信クラスのメソッド
+private async Task&lt;string&gt; ReadBrightnessAsync(CancellationToken token)
+{
+    using (var uart = new VirtualUartClient481(51000))
+    {
+        await uart.ConnectAsync(token);
+        byte[] tx = Encoding.ASCII.GetBytes("BRIGHT?\r\n");
+        byte[] rx = await uart.RequestAsync("UART1", tx,
+            TimeSpan.FromSeconds(2), token);
+        return Encoding.ASCII.GetString(rx).TrimEnd('\r', '\n');
+    }
+}</pre>
+<p>上記は単発確認用です。複数ステップの検査では接続をセッション開始時に作り、検査終了時に Dispose します。WinForms や WPF のボタンクリックでは await を使います。画面スレッド上で Result や Wait() を呼ぶと画面が停止するため避けてください。</p>
+<pre>// ボタンのイベント処理例。ReadBrightnessAsync を同じフォームに配置
+private async void ReadButton_Click(object sender, EventArgs e)
+{
+    using (var stop = new CancellationTokenSource(TimeSpan.FromSeconds(5)))
+    {
+        try { Text = await ReadBrightnessAsync(stop.Token); }
+        catch (UartSilenceException) { Text = "ECU 無応答"; }
+        catch (SimulatorRequestException ex) { Text = ex.Message; }
+        catch (TimeoutException) { Text = "通信期限超過"; }
+        catch (OperationCanceledException) { Text = "操作中止"; }
+        catch (Exception ex) { Text = ex.Message; }
+    }
+}</pre>
+<h2>4　通知を並行して受け取る</h2>
+<p>シミュレーターで「通知例」を選びます。接続済みの uart と有効期限を設定した token を使います。仮想 UART の読み出しループはクライアント内部で 1 本だけ動きます。要求応答は requestId で照合し、uart.notify は別キューへ渡します。</p>
+<pre>await uart.SubscribeAsync("UART1", true, token);
+await uart.SubscribeAsync("UART2", true, token);
+byte[] boot = await uart.RequestAsync("UART1",
+    Encoding.ASCII.GetBytes("START\r\n"), TimeSpan.FromSeconds(2), token);
+UartNotification notice = await uart.ReadNotificationAsync(token);
+// notice.Channel、notice.Sequence、notice.Source、notice.Data を利用
+string hex = VirtualUartClient481.Hex(notice.Data);
+await uart.SubscribeAsync("UART1", false, token);
+await uart.SubscribeAsync("UART2", false, token);</pre>
+<p>連続受信時は ReadNotificationAsync を繰り返すタスクを起動します。終了時は専用 CancellationTokenSource を Cancel し、タスクの終了を待ってからクライアントを破棄します。通知待ちのキャンセルだけでは購読を解除しません。解除前に受信した通知は残ります。受信処理が遅れて通知待ちが 256 件を超えたり連番が欠けたりすると、接続を終了します。</p>
+<h2>5　異常系の扱い</h2>
+<table><tr><th>結果</th><th>ホスト側の処理</th></tr>
+<tr><td>byte[]</td><td>UART の正常応答と製品の拒否応答を含みます。ERR の判定は製品仕様で行います。</td></tr>
+<tr><td>UartSilenceException</td><td>シミュレーターが応答データなしと通知した後、指定期限まで待機。TimeoutException より先に捕捉します。</td></tr>
+<tr><td>SimulatorRequestException</td><td>未定義チャンネルなど。名前と Excel の選択を確認します。</td></tr>
+<tr><td>TimeoutException / OperationCanceledException</td><td>通信期限または呼び出し元の中止。通信中断時は新しいインスタンスで再接続し、必要なチャンネルを再購読します。</td></tr>
+<tr><td>IOException / WebSocketException</td><td>接続失敗、切断、応答不整合など。送信済みの書込みは反映されていることがあるため、確認せずに再送しないでください。</td></tr></table>
+<p>RequestAsync は完全な 1 UART フレームと 1 応答を対象とし、JSON 全体の受信上限は 1 MiB です。通知は別処理です。接続と購読、通知待ちにも期限付きの CancellationToken を渡してください。実行例の終了コードは成功 0、無応答 2、シミュレーター要求エラー 3、その他の異常 1。接続先は ws://127.0.0.1:51000/ws/v1 です。ポートを変更した場合はサンプル EXE の環境変数 ECU_PORT またはコンストラクター引数を変更します。</p></html>
+

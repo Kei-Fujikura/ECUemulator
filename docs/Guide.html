@@ -1,0 +1,316 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EcuSimulator｜開発・運用ガイド</title>
+<style>
+:root{--accent:#006c60;--light:#e3f6f1;--ink:#172e43}
+*{box-sizing:border-box}body{margin:0;background:#f2f5f8;color:var(--ink);font:16px/1.8 "Yu Gothic UI",Meiryo,sans-serif}
+nav{position:sticky;top:0;background:#112d43;color:white;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px max(3%,(100% - 960px)/2);z-index:1}
+nav b{margin-right:auto;font-size:19px}nav a,button{color:white;text-decoration:none;padding:5px 12px;border-radius:5px;background:#254961;border:none;font:inherit;cursor:pointer}nav a:hover,button:hover,nav a:focus{background:var(--accent);outline:1px solid white}
+main{max-width:1000px;margin:auto;padding:18px}article{background:white;border:1px solid #dbe4ed;border-top:5px solid var(--accent);border-radius:7px;margin:8px 0 30px;padding:clamp(18px,4vw,46px);scroll-margin-top:112px}
+h1{font-size:1.8rem;line-height:1.4;margin:0 0 1em}h2{color:var(--accent);font-size:1.32rem;margin:1.7em 0 .5em;border-bottom:1px solid #d4dfe8}h3{font-size:1.1em}td,th{border:1px solid #cfdae3;padding:8px 12px;text-align:left;vertical-align:top}th{background:var(--light)}tr:nth-child(even){background:#f8fafc}table{border-collapse:collapse;width:100%;font-size:.94rem}p,li,td,th{overflow-wrap:anywhere}li{margin:.4em 0}code{font: .92em/1.6 Consolas,monospace;background:#edf2f6;padding:.13em .28em;border-radius:3px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#142f43;color:#eff8ff;padding:16px;border-radius:6px}pre code{background:none;padding:0}blockquote{margin:1em 0;padding:2px 18px;background:var(--light);border-left:4px solid var(--accent)}
+@media(max-width:660px){body{font-size:14px}nav b{width:100%}nav a,button{font-size:13px;padding:4px 8px}table{display:block;overflow:auto}td{min-width:105px}main{padding:8px}}
+@media print{body{background:white;font-size:10pt}nav{display:none}main,article{padding:0;border:0}article+article{break-before:page}h1,h2,h3{break-after:avoid}pre,tr,blockquote{break-inside:avoid}pre{background:white;color:black;border:1px solid #aaa}}
+</style>
+<nav><b>EcuSimulator　/　仮想 ECU</b><a href="#Start">01 入門書</a><a href="#Design">02 設計書</a><a href="#Specification">03 仕様書</a><button onclick="window.print()">印刷</button></nav>
+<main><article id='Start'><h1 id="uart">01　入門書 ｜ 仮想 UART で値を書いて読み返す</h1>
+<p><strong>ゴール</strong>　模擬製品の明るさを 10 から 42 に変更し、再読出しと初期化を確認する。Windows x64 用 Handbook ZIP には実行ファイル、Excel 定義、試行用クライアントを収録。最初の通信では Excel 本体、実 COM ポート、CAN 機器、別のゲートウェイは不要。</p>
+<h2 id="section">初回の手順</h2>
+<ol>
+<li>ZIP を展開する。既に開いているシミュレーターを閉じ、検査ホストの自動送信を止める。練習で値を変更し、最後に ECU 全体を初期化する。</li>
+<li><strong>01-Start.cmd</strong> を開く。本体に CAM-01、Active、Level 10 が表示されることを確認する。起動対象は Runtime/Products/Series/StarterSeries.xlsx。仮想通信の待受は 127.0.0.1 の 51000。</li>
+<li>本体で「UART モニター」を開く。<strong>02-Try.cmd</strong> を実行し、次の 3 組が順に表示されることを確認する。最後の値は 10 に戻る。途中の値を見たい場合は次の Postman 手順を使う。</li>
+<li>使い終えたらシミュレーターのウィンドウを閉じる。</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>送信</th>
+<th>応答</th>
+<th>確認できること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SET=42</td>
+<td>OK 42</td>
+<td>変数 Level に 42 を記録</td>
+</tr>
+<tr>
+<td>GET?</td>
+<td>LEVEL=42</td>
+<td>別の要求でも値を保持</td>
+</tr>
+<tr>
+<td>初期化後の GET?</td>
+<td>LEVEL=10</td>
+<td>定義の初期値に戻った</td>
+</tr>
+</tbody>
+</table>
+<h2 id="postman-1">Postman で 1 件ずつ試す</h2>
+<p>FirstRun.postman_collection.json を取り込み、上から順に Send する。03 の後で本体の Level を見る。05 では変数一覧、06 では初期化、07 では初期値の読出しを確認できる。PowerShell を実行できない環境ではこの手順だけでよい。</p>
+<pre><code class="language-http">POST http://127.0.0.1:51000/api/v1/exchange
+Content-Type: application/json
+
+{&quot;version&quot;:1,&quot;requestId&quot;:&quot;set-42&quot;,&quot;channel&quot;:&quot;UART1&quot;,&quot;type&quot;:&quot;uart.tx&quot;,&quot;data&quot;:&quot;5345543D34320D0A&quot;}
+</code></pre>
+<p>UART1 の文字コードは UTF-8。この要求は ASCII 範囲の文字で、53 45 54 が SET、3D が等号、34 32 が 42、0D 0A が終端の CR LF。受信した frames の先頭の data が 4F4B2034320D0A なら OK 42 と CR LF である。</p>
+<h2 id="excel-1">Excel で追う 1 本の要求</h2>
+<p>StarterSeries.xlsx のコピーを開き、下の順で 7 行目を確認する。元のサンプルは残す。</p>
+<table>
+<thead>
+<tr>
+<th>シート</th>
+<th>注目する値</th>
+<th>意味</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ホスト通信</td>
+<td>SetLevel、42、Text、2000</td>
+<td>Excel 対応ホストが使う入力値、受信形式、待ち時間</td>
+</tr>
+<tr>
+<td>UART設定</td>
+<td>UART1、UTF-8、0D 0A</td>
+<td>本文と終端の区切り</td>
+</tr>
+<tr>
+<td>UART通信</td>
+<td><code>text:SET={value}</code>、SetLevel、Level、Input</td>
+<td>数値を取り出し、イベントに対応付ける</td>
+</tr>
+<tr>
+<td>状態遷移</td>
+<td>Active、SetLevel、0～100、Reply</td>
+<td>受け付ける状態と範囲</td>
+</tr>
+<tr>
+<td>内部変数</td>
+<td>Level、UInt8、初期値 10、RAM</td>
+<td>可変の値を保持する</td>
+</tr>
+</tbody>
+</table>
+<p><strong>変更練習</strong>　コピーの「内部変数」C7 を 15 に変えて保存する。本体の「品番・動作…」→「シリーズを開く」からコピーを選び、CAM-01 を初期化する。Postman の 04 だけを送ると LEVEL=15。02-Try.cmd は元の初期値 10 を確認するため、変更練習後は 01-Start.cmd で元のサンプルを起動し直す。Client.ps1 の送信値は固定で、ホスト通信シートを変更しても変化しない。</p>
+<h2 id="section-1">応答がない場合</h2>
+<ul>
+<li>接続できない場合は本体の仮想通信表示と 51000 の重複を確認。複数のシミュレーターを同じ待受で使わない。</li>
+<li>pending が true なら終端や長さを確認する。HTTP では同じ要求内で 1 フレームを完結させる。</li>
+<li>ERR は仮想製品が返した拒否。Active、値の範囲、読み込んだ品番を確認する。</li>
+<li>別の製品に切り替える前にホストの送信を止める。Excel は保存して閉じてから再読込する。</li>
+</ul>
+<h2 id="section-2">ソースから実行する場合</h2>
+<p>VS2022 と .NET 8 SDK を使用。EcuSimulator 直下で次を実行すると単品版で同じ基本通信を試せる。品番表示はない。別端末で samples/FirstRun/Client.ps1 を実行する。</p>
+<pre><code class="language-powershell">dotnet run --project src/Ecu.Simulator -c Release -- --virtual-only --table &quot;$PWD\samples\Products\Starter\Starter.xlsx&quot;
+</code></pre>
+</article>
+<article id='Design'><h1 id="section">02　設計書 ｜ 通信経路と製品動作を分ける</h1>
+<h2 id="section-1">役割とデータの流れ</h2>
+<p>EcuSimulator は検査ホストから見た製品 ECU の相手役。実機内部の全処理を再現する必要はない。送信内容、応答、次の要求から観測される状態を優先する。合否や検査履歴は外部ホストの責務である。</p>
+<pre><code class="language-text">シリーズ原本 → 品番選択 → 共通値に差分を適用 → 単品定義
+                                              ↓
+ホスト → HTTP / WebSocket → VirtualBus → 受信解釈 → LevelModel
+                                        UART / CAN     │
+     応答と通知 ← フレームの組み立て ← 変数・状態・タイマー
+                                                      ↑
+                                  GUI・電圧入力・初期化
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>実装</th>
+<th>所有する責務</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ecu.Simulator の VariantBook、VariantXml、ExcelInputGuides</td>
+<td>原本の読込、差分展開、単品出力、Excel 入力支援</td>
+</tr>
+<tr>
+<td>VirtualServer、VirtualBus</td>
+<td>ループバック API、接続、論理チャンネル、受信バイト列と通知の配送</td>
+</tr>
+<tr>
+<td>LevelModel、CanTable、DummyEcu</td>
+<td>共有状態と通信の調停、CAN 要求の照合、SOME/IP サンプル応答</td>
+</tr>
+<tr>
+<td>Ecu.StateMachine</td>
+<td>遷移、階層、複数マシン、電圧による状態変化、条件式</td>
+</tr>
+<tr>
+<td>Ecu.Uart</td>
+<td>フレーム受信、製品定義、変数、アクション、タイマー、自発送信</td>
+</tr>
+<tr>
+<td>src/Shared/ExcelRequest.cs</td>
+<td>ホスト用の送信例作成と応答解釈。.NET Framework 4.8.1 の例からも利用</td>
+</tr>
+</tbody>
+</table>
+<h2 id="excel">Excel の管理単位</h2>
+<p>シリーズ原本を一つの製品群で共有する。品番一覧から動作名を一つ選び、動作差分で指定した項目だけ共通設定に上書きする。設定項目は読みやすい名前と対象キーの対応。元シートにある共通値は重複して記録しない。動作間の多段継承は行わない。</p>
+<ul>
+<li>同じ動作の追加品番は品番一覧に 1 行追加する。他品番と分けるときは新しい動作を登録し、残したい差分もコピーする。</li>
+<li>読込後に原本が変更されていた場合は書出しを中止する。再読込し、差分と対象品番を確認する。</li>
+<li>選択した品番の単品ブックを作成し、モデルを検証してから切り替える。検査ホストへは「単品 Excel に保存」で出力したファイルを渡す。単品を編集してもシリーズ原本には逆反映されない。</li>
+</ul>
+<h2 id="section-2">イベント処理の考え方</h2>
+<p>受信フレームをイベント名と引数に変換し、現在の状態から該当する遷移を解決する。階層では子の該当ルールを優先し、該当しない入力は親側を探索する。親の自己遷移は現在の子を維持する。複数マシンでは各マシンに現在状態があり、同一イベントで複数が反応し得る。送信先を限定する場合は Emit と対象マシンを使用する。</p>
+<p>タイマーと電圧も状態を変えられる。BATT や ACC の入力は仮想値。しきい値は電圧ポート、条件は電圧遷移で定義する。通知の送信だけを抑止しても内部カウンターやタイマーは動く。アクションの行順、同時満了時の処理順、バイナリ構造の並びを変更するソートは避ける。</p>
+<h2 id="section-3">同時実行とリセット</h2>
+<p>共有モデルの変更は同期して実行する。HTTP の要求ごとに UART の受信途中データは破棄される。WebSocket は接続ごと・チャンネルごとに途中データを保持し、定義世代の変更で作り直す。購読は接続単位。通知と返信が交互に届くため、ホストは受信処理を一本化し、type と requestId で振り分ける。</p>
+<p>クライアントを切断しても製品状態は共有される。初期化は他の接続の試験にも影響する。応答遅延中にホストがタイムアウトしても既に状態が変わった可能性がある。書込み後は変数の読出しで確認する。</p>
+<h2 id="section-4">サンプルの選び方</h2>
+<p>Runtime/Products/Series にある StarterSeries は UART の基本、TimerSeries は起動と監視、StreamSeries は非同期通知、SharedSeries は UART と CAN の共通変数、ChainSeries は複数マシン連携。新しい製品では一番近い例をコピーする。基本の通信と状態構成が大きく変わる場合は別のシリーズとして管理する。</p>
+</article>
+<article id='Specification'><h1 id="excel">03　仕様書 ｜ 仮想通信と Excel 定義</h1>
+<h2 id="section">起動・接続</h2>
+<p>Runtime/channels.json の port が待受ポート。既定は HTTP が <code>http://127.0.0.1:51000/api/v1</code>、WebSocket が <code>ws://127.0.0.1:51000/ws/v1</code>。同じ PC で使用する。JSON は UTF-8。HTTP 本文と WebSocket のテキストメッセージは上限 262144 バイト。バイナリの通信内容は JSON 内に HEX 文字列で格納する。</p>
+<pre><code class="language-text">Runtime\Ecu.Simulator.exe --virtual-only --table &quot;Runtime\Products\Series\StarterSeries.xlsx&quot; --part CAM-01
+</code></pre>
+<p>--virtual-only は SOME/IP の UDP 待受を使用しない。画面を出さない場合は --headless を加える。単品ファイルは --part 不要。品番は登録した文字列を指定。通信先は GET /channels の実際の一覧から選ぶ。Excel による製品読込時、UART のチャンネルは定義ブックに従う。</p>
+<h2 id="http">HTTP 一覧</h2>
+<table>
+<thead>
+<tr>
+<th>メソッドとパス</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GET /channels、GET /status</td>
+<td>論理チャンネル、接続数と直近の要求</td>
+</tr>
+<tr>
+<td>GET /ecu、GET /machines</td>
+<td>代表状態、全マシンの状態と階層</td>
+</tr>
+<tr>
+<td>GET /variables、GET /timers、GET /actions</td>
+<td>変数、タイマーと直近の問題、アクションと配送状況</td>
+</tr>
+<tr>
+<td>GET /uart/examples</td>
+<td>現在の製品定義から組み立てた UART 要求例。数値例は 1</td>
+</tr>
+<tr>
+<td>GET /ports</td>
+<td>電圧ポートの現在値</td>
+</tr>
+<tr>
+<td><code>PUT /ports/{name}</code></td>
+<td>定義済みポートに <code>{&quot;voltage&quot;:12.5}</code> などを入力</td>
+</tr>
+<tr>
+<td>POST /exchange</td>
+<td>通信要求を 1 件実行。Content-Type は application/json</td>
+</tr>
+<tr>
+<td>POST /ecu/reset</td>
+<td>本文なし。共有モデルを初期状態へ戻す</td>
+</tr>
+</tbody>
+</table>
+<h2 id="section-1">送受信形式</h2>
+<p>version は 1、requestId は 1～128 文字の空白だけではない識別子。要求ごとに一意にする。channel はチャンネル名。type が通信の種類。未定義プロパティは送らない。</p>
+<table>
+<thead>
+<tr>
+<th>type</th>
+<th>入力</th>
+<th>応答</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>uart.tx</td>
+<td>data にヘッダーから終端までを含む HEX</td>
+<td>frames の uart.rx。data が null の場合は無応答</td>
+</tr>
+<tr>
+<td>can.tx</td>
+<td>id に 0x 付き標準 ID、data にデータ、fd はチャンネルと一致</td>
+<td>can.rx の id と data。該当なしでは空配列になり得る</td>
+</tr>
+<tr>
+<td>someip.raw</td>
+<td>data に SOME/IP ヘッダーを含む完全な電文</td>
+<td>someip.raw.rx の data</td>
+</tr>
+<tr>
+<td>someip.request</td>
+<td>serviceId、instanceId、methodId は 0x 付き、payload は本文 HEX</td>
+<td>someip.response の returnCode と payload</td>
+</tr>
+<tr>
+<td>uart.subscribe / uart.unsubscribe</td>
+<td>WebSocket のみ。対象 UART を指定</td>
+<td>subscribed と以後の uart.notify</td>
+</tr>
+<tr>
+<td>can.subscribe / can.unsubscribe</td>
+<td>WebSocket のみ。対象 CAN を指定</td>
+<td>subscribed と以後の can.notify</td>
+</tr>
+</tbody>
+</table>
+<p>通常の送信応答は version、requestId、channel、pending、frames を返す。frames は 0 件以上。HTTP で UART が pending の場合は次の POST へ継ぎ足せない。分割受信には WebSocket を使用する。通知は source と sequence を持ち、要求への返信と区別する。接続の送信キューは 128 件で、通知を追加できない場合はその接続を終了する。再接続時には購読し直す。</p>
+<h3 id="can">仮想 CAN の練習</h3>
+<p>ホスト送信を停止し、SharedSeries.xlsx の CAM-01 を選択。次の内容を POST /exchange する。応答は can.rx、ID 0x460、data D001。これは模擬電源をオンにする例。使用後は data を C000 にして送る。</p>
+<pre><code class="language-json">{&quot;version&quot;:1,&quot;requestId&quot;:&quot;power-on&quot;,&quot;channel&quot;:&quot;CAN1&quot;,&quot;type&quot;:&quot;can.tx&quot;,&quot;id&quot;:&quot;0x360&quot;,&quot;data&quot;:&quot;C001&quot;,&quot;fd&quot;:false,&quot;extended&quot;:false}
+</code></pre>
+<p>標準 ID は 0x000～0x7FF。Classical CAN は最大 8 バイト。CAN FD は仮想入力の長さ上限 64 バイトで、Excel の CAN通信 による応答は Classical CAN 向け。実バスの仲裁、物理層、厳密な周期精度は再現しない。SOME/IP の簡易サンプルは Service 0x1234、Instance 0x0001、Method 1 読出し・2 書込み・3 ハートビート。汎用サービス定義の全機能は扱わない。</p>
+<h2 id="excel-1">Excel の入力契約</h2>
+<p>見出しは 6 行目、データは 7 行目から。シート名と必須列の順を維持し、実行セルに数式を入れない。状態遷移の B4 と D4 は基本の初期状態と値。次状態が空なら現在状態を維持、値の更新が空なら Keep。出力の Reply / Reject / Silent は必須。</p>
+<table>
+<thead>
+<tr>
+<th>シート</th>
+<th>参照と制約</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>品番一覧、動作一覧</td>
+<td>品番は一意。標準は残す。先頭ゼロのある品番は文字列で入力</td>
+</tr>
+<tr>
+<td>設定項目、動作差分</td>
+<td>動作と項目の組は一意。空欄は共通値、0 は固定値。標準に差分は指定しない</td>
+</tr>
+<tr>
+<td>内部変数、アクション</td>
+<td>型、初期値、範囲、RAM / ROM を指定。アクションは Require、Set、Add、Emit</td>
+</tr>
+<tr>
+<td>UART設定、UART通信</td>
+<td>チャンネル、文字コード、ヘッダー、終端、長さ。要求と応答は text:、hex:、対応する struct: 形式</td>
+</tr>
+<tr>
+<td>CAN通信、CAN自発送信</td>
+<td>要求の ID・データ・イベントと応答、通知の送信条件</td>
+</tr>
+<tr>
+<td>タイマー、自発送信</td>
+<td>10～86400000 ms。OneShot / Periodic。通知は状態とイベントに対応付ける</td>
+</tr>
+<tr>
+<td>ホスト通信</td>
+<td>実行名、チャンネル、イベント、入力値、Text / Hex、待ち時間 ms。ホストが使う</td>
+</tr>
+</tbody>
+</table>
+<p>入力エラーは HTTP 400 や WebSocket の error で通知される。接続先 Host や Origin の不一致は 403。通信が成功しても要求が拒否される場合がある。シートとセル番地、フレームの detail、現在の状態を順に調べる。</p>
+<h2 id="net-framework-4.8.1">.NET Framework 4.8.1 の検査ホストに接続する</h2>
+<p>Host481/UartHost481.sln を VS2022 で開き、4.8.1 のターゲットパックを用意して Release ビルドする。初回サンプルの CAM-01 を本体で「単品 Excel に保存」し、展開フォルダー直下に Product.xlsx として置く。同じフォルダーを起点に次の順で実行する。</p>
+<pre><code class="language-powershell">.\Host481\bin\Release\UartHost481.exe --excel .\Product.xlsx
+.\Host481\bin\Release\UartHost481.exe --excel .\Product.xlsx SetLevel
+.\Host481\bin\Release\UartHost481.exe --excel .\Product.xlsx GetLevel
+</code></pre>
+<p>1 行目は実行名と電文の一覧。続く 2 行で OK 42、LEVEL=42 を確認する。ExcelRequest.cs が定義を読み、VirtualUartClient481.cs が送受信する。ホスト側で製品専用の送受信コードを生成する必要はない。.NET 8 のクライアント実装は UartHost に収録。</p>
+</article></main></html>
+

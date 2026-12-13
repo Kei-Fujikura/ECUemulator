@@ -1,0 +1,69 @@
+<Window x:Class="Ecu.Simulator.UartWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="ECU シミュレーター  /  UART" Width="910" Height="730"
+ MinWidth="815" MinHeight="590" FontFamily="Yu Gothic UI" FontSize="15" Background="#F1F5FA" Foreground="#132E49" WindowStartupLocation="CenterScreen">
+ <Window.Resources>
+  <Style TargetType="Button">
+   <Setter Property="Padding" Value="13,7"/>
+   <Setter Property="Margin" Value="0,0,8,0"/>
+   <Setter Property="Background" Value="#E5F0FB"/>
+   <Setter Property="BorderBrush" Value="#BCCFE2"/>
+   <Setter Property="Cursor" Value="Hand"/>
+  </Style>
+  <Style TargetType="ComboBox"><Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="Padding" Value="7,5"/></Style>
+  <Style TargetType="Border" x:Key="Card"><Setter Property="Padding" Value="16,12"/><Setter Property="Background" Value="White"/><Setter Property="CornerRadius" Value="7"/><Setter Property="Margin" Value="0,0,0,12"/></Style>
+ </Window.Resources>
+ <Grid Background="#F1F5FA"><DockPanel Margin="18">
+  <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+   <TextBlock DockPanel.Dock="Right" x:Name="EcuView" FontWeight="Bold" Foreground="#08715F" VerticalAlignment="Center"/>
+   <TextBlock FontSize="23" FontWeight="Bold" Text="UART   /   ECU 応答"/>
+  </DockPanel>
+  <Border Style="{StaticResource Card}" DockPanel.Dock="Top">
+   <StackPanel>
+    <StackPanel Orientation="Horizontal" x:Name="SettingsPanel">
+     <ComboBox x:Name="Samples" Width="177" Margin="0,0,8,0" SelectionChanged="Choose">
+      <ComboBoxItem Content="テキスト" Tag="Text"/><ComboBoxItem Content="バイナリ" Tag="Binary"/><ComboBoxItem Content="混在" Tag="Mixed"/>
+     </ComboBox>
+     <Button Content="製品設定を開く…" Click="Browse"/>
+     <Button Content="再読込" Click="Reload"/>
+     <TextBlock x:Name="FileLabel" MaxWidth="345" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+    </StackPanel>
+    <TextBlock x:Name="Summary" Margin="0,10,0,3" FontWeight="Bold" TextWrapping="Wrap"/>
+    <TextBlock x:Name="Framing" TextWrapping="Wrap"/>
+   </StackPanel>
+  </Border>
+  <Border Style="{StaticResource Card}" DockPanel.Dock="Top">
+   <StackPanel>
+    <StackPanel Orientation="Horizontal">
+     <TextBlock Text="実ポート" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,15,0"/>
+     <ComboBox x:Name="Ports" Width="120" Margin="0,0,8,0"/>
+     <Button Content="一覧更新" x:Name="Rescan" Click="Scan"/>
+     <Button Content="接続" x:Name="Connect" Click="Start" Background="#155687" Foreground="White"/>
+     <Button Content="切断" x:Name="Disconnect" Click="Stop" IsEnabled="False"/>
+     <TextBlock x:Name="Connection" Text="未接続" Foreground="#176D64" FontWeight="Bold" VerticalAlignment="Center" Margin="12,0,0,0"/>
+    </StackPanel>
+    <TextBlock x:Name="Status" TextWrapping="Wrap" Margin="0,9,0,0" Foreground="#285C81"/>
+   </StackPanel>
+  </Border>
+  <Border Style="{StaticResource Card}" DockPanel.Dock="Top">
+   <StackPanel x:Name="Local">
+    <TextBlock Text="受信テスト   /   COM ポートへ送信せず、現在の ECU 状態に反映" FontWeight="Bold"/>
+    <StackPanel Orientation="Horizontal" Margin="0,9,0,8">
+     <ComboBox x:Name="Commands" Width="260"/>
+     <TextBlock Text="入力値" VerticalAlignment="Center" Margin="12,0,6,0"/>
+     <TextBox x:Name="Value" Text="75" Width="60" VerticalContentAlignment="Center" Padding="6" Margin="0,0,8,0"/>
+     <Button Content="要求 HEX を作成" Click="Example"/>
+    </StackPanel>
+    <DockPanel>
+     <Button Content="模擬受信" x:Name="Inject" DockPanel.Dock="Right" Click="Test"/>
+     <TextBox x:Name="Hex" Padding="6" VerticalContentAlignment="Center" Margin="0,0,8,0" FontFamily="Consolas" MaxLength="131600"/>
+    </DockPanel>
+   </StackPanel>
+  </Border>
+  <DockPanel DockPanel.Dock="Top" Margin="0,0,0,7">
+   <Button Content="表示クリア" DockPanel.Dock="Right" Click="Clear"/>
+   <TextBlock Text="直近の送受信   /   HEX ・テキスト" VerticalAlignment="Center" FontWeight="Bold"/>
+  </DockPanel>
+  <TextBox x:Name="Traffic" IsReadOnly="True" Background="#15354A" Foreground="White" FontFamily="Consolas" Padding="10" FontSize="15"
+    VerticalScrollBarVisibility="Auto" TextWrapping="Wrap"/>
+ </DockPanel>
+</Grid></Window>

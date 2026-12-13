@@ -1,0 +1,45 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><title>製品定義の入力支援と Excel 連携</title>
+<style>body{max-width:940px;margin:36px auto;padding:0 20px;font:16px/1.85 "Yu Gothic UI",sans-serif;color:#163b55}h2{border-bottom:2px solid #08766a;margin-top:36px}code,pre{background:#eef4fa;padding:3px 6px}pre{overflow:auto;padding:16px}img{width:100%}td,th{padding:6px 12px;border-bottom:1px solid #ccdce8;text-align:left}b{color:#086a60}</style>
+<h1>製品定義の入力支援と Excel 連携</h1>
+<p>ECU 11　｜　Windows x64 ・ ホスト例 .NET Framework 4.8.1</p>
+<h2>1　最初の通信を試す</h2>
+<ol><li>ホスト同梱 ZIP を展開し、ほかのシミュレーターを閉じます。ルートの <b>Start-Starter.cmd</b> を起動します。Starter.xlsx と Active を確認します。実機は使いません。</li>
+<li><b>Run-ExcelHost481.cmd</b> を開き、一覧から <code>SetLevel</code> と入力します。応答は OK 42 です。再度同じ CMD を開いて <code>GetLevel</code> を入力すると LEVEL=42 が返ります。</li>
+<li><code>SetByte</code> でバイナリ書込を試します。応答本文は A019 です。GetLevel を再実行すると LEVEL=25 になります。ReadId は型式 BENCH-10 を返します。</li></ol>
+<h2>2　新しい製品定義を作る</h2>
+<ol><li>本体右上の「入力支援」を押します。新規作成用に「基本」を選び「ひな形を別名保存」で空いているファイル名を指定します。既存ファイルの修正には「既存ファイルを選択」を使います。ひな形の別名保存は選択中のひな形をコピーします。</li>
+<li>「Excel で編集」で関連付けアプリを開きます。「ホスト通信」D7 を 42 から 65 に変更して保存します。「保存内容を確認」を押すと SetLevel 行に OK 65 と表示されます。数式やマクロは使わず固定値を入力します。列見出しは 6 行目、データは 7 行目以降です。</li>
+<li>画面左のセル位置と候補を参考に修正します。構造上のエラーがあるときは最初のエラーから順に直して再確認します。右の表示は行ごとに初期化するため、GetLevel は初期値の 10 です。Reject や無応答も定義された動作として表示されます。通信遅延は再現しません。</li>
+<li>送信中のホストを止めて「初期化して適用」を押します。次にコピーした Excel を <b>Run-ExcelHost481.cmd</b> にドロップし、SetLevel を指定します。ダブルクリックだけでは同梱の Starter.xlsx が使われます。次回の ECU 起動にはコピーを Start-Monitor.cmd にドロップします。</li></ol>
+<img src="Assist.png" alt="入力候補と送受信プレビュー">
+<h2>GUI から変数と UART コマンドを追加する</h2>
+<p>「入力支援」で現在のファイル名を確認し、「変数とコマンドを追加…」を押します。基本ひな形を使う場合は、新規作成用の「基本」を選び、対象が Starter.xlsx であることを確認します。ファイルを切り替えるには「既存ファイルを選択…」も使えます。Excel での変更は先に保存します。</p>
+<img src="Add.png" alt="Gain の初期値、上限、試行値と読出し・書込みの電文を指定する画面">
+<ol><li>最初は図のまま「検証して別名保存…」を押し、MyGain.xlsx として新しいファイルに保存します。読出しは GetGain、書込みは SetGain です。既存の名前には保存できません。</li>
+<li>入力支援で追加行とプレビューを確認します。保存しただけでは稼働中の ECU に反映されません。ホスト送信を止め、「初期化して適用」を押します。</li>
+<li>MyGain.xlsx を Run-ExcelHost481.cmd にドロップして GetGain を入力すると GAIN=10 になります。同じファイルを再びドロップし、SetGain を指定すると OK 35 が返ります。再度 GetGain を実行すると GAIN=35 が返ります。次回起動時は MyGain.xlsx を Start-Monitor.cmd にドロップします。</li></ol>
+<p>新規 RAM 変数 1 行、状態遷移 2 行、UART通信 2 行を追加します。ホスト通信シートがあるときだけ、任意で実行名と試行値を 2 行追加できます。既存のホスト仕様を使うときはチェックを外します。選択した状態でだけ応答し、状態は変わりません。未定義の状態では要求を拒否します。ホスト側のタイムアウトは 2000 ms です。</p>
+<p>変数名は半角英字または _ で始まる英数字と _ で 60 文字までです。イベント名は Get と Set を先頭に付けます。下限は 0、上限は UInt8 で 1～255、Bool で 1 です。電文欄は変数名とは独立して編集します。入力例を切り替えると電文欄が置き換わるので先に選びます。バイナリを試すには基本ひな形の UART2 と「HEX 2 バイト」を選びます。ヘッダと終端は本文に含めません。</p>
+<p>検証では追加した読出要求と範囲内の全書込要求を受信処理に通します。エラー時は要求の重複、本文長、終端の混入、参照先を確認します。保護シート、Excel テーブルを含む追記先には対応しません。独自レイアウトのブックでは、追記位置と書式を保存後に確認してください。既存変数の変更、複数状態や構造体の編集は Excel で行います。</p>
+<h2>3　入力する場所</h2>
+<table><tr><th>シート</th><th>役割</th></tr>
+<tr><td>内部変数</td><td>変数名、型、初期値、上下限、RAM／ROM。Level は 0～100 の書き込み可能な変数です。</td></tr>
+<tr><td>状態遷移</td><td>現在状態とイベント、入力範囲、次状態、応答方法。B4 は初期状態、D4 は共通値の初期値です。</td></tr>
+<tr><td>UART設定</td><td>チャンネル、文字コード、ヘッダ・終端、固定本文長、間隔。受信・送信は ECU 視点です。HEX は文字列として入力し先頭のゼロを残します。</td></tr>
+<tr><td>UART通信</td><td>要求、イベント、変数操作、正常応答、拒否応答。例えば text:SET={value} を text:LIGHT={value} に変えるとホストの送信内容にも反映されます。</td></tr>
+<tr><td>ホスト通信</td><td>任意のサンプル用シート。実行名は一意にし、チャンネル＋イベントで UART通信 の 1 行を指定します。D 列は {value} があるときだけ整数を指定します。E 列は Text または Hex、F 列は 1～20000 ms です。</td></tr></table>
+<p>新しいコマンドを練習するには「UART通信」9 行目を 11 行目にコピーし、要求を text:MODEL?、イベントを QueryModel にします。「状態遷移」と「ホスト通信」も 9 行目を 11 行目にコピーし、状態遷移 B11 とホスト通信 C11 を QueryModel、ホスト通信 A11 を ReadModel に変更します。保存後、プレビューの ReadModel が BENCH-10 を返すことを確認します。</p>
+<h2>4　既存ホストとの接続方法</h2>
+<p>既存の Excel 読込処理を残し、そこで組み立てた完成電文を VirtualUartClient481.RequestAsync に渡せます。受信した byte[] はヘッダと終端を含むため、既存の解析処理にそのまま渡します。既存のブック形式をこの例に合わせる必要はありません。接続は 127.0.0.1:51000 の WebSocket です。下記は接続済みの uart と CancellationToken の token を使う例です。</p>
+<pre>byte[] received = await uart.RequestAsync(channel, txFrame,
+    TimeSpan.FromMilliseconds(timeoutMs), token);</pre>
+<p>同じ製品ブックを使う場合は Host481 の ExcelRequest.cs も参照できます。VS2022 で Host481/UartHost481.sln を開きます。System.IO.Compression、System.Xml.Linq を参照します。Excel のインストールは読込には不要です。</p>
+<pre>var item = ExcelRequest.Load(path).Single(x =&gt; x.Name == name);
+var frame = await uart.RequestAsync(item.Channel, item.Data,
+    TimeSpan.FromMilliseconds(item.TimeoutMs), token);
+string body = item.Decode(frame);</pre>
+<p>実行名を省略すると通信せず一覧だけを表示します。以下は展開先の PowerShell で実行します。</p>
+<pre>.\Host481\bin\Release\UartHost481.exe --excel .\Products\Starter\Starter.xlsx
+.\Host481\bin\Release\UartHost481.exe --excel .\Products\Starter\Starter.xlsx ReadId</pre>
+<p>ホスト例は text: と hex:、数値 1 個まで、ヘッダと終端、固定本文長に対応します。文字列の数値は 0～999、バイナリは 0～255 です。応答は枠を除いた本文の表示までです。構造体、長さ欄、検査値、通知購読は従来の専用サンプルを参照してください。「ホスト通信」のない製品は入力支援で要求例のみを表示します。通常の ECU 読込はホスト用シートを参照しません。</p></html>
+

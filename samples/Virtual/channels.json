@@ -1,0 +1,12 @@
+{
+  "port": 51000,
+  "udp": true,
+  "channels": [
+    { "name": "UART1", "type": "UART", "profile": "Uart/Text.json" },
+    { "name": "UART2", "type": "UART", "profile": "Uart/Binary.json" },
+    { "name": "UART3", "type": "UART", "profile": "Uart/Mixed.json" },
+    { "name": "CAN1", "type": "CAN" },
+    { "name": "CAN2", "type": "CANFD" },
+    { "name": "ETH1", "type": "SOMEIP" }
+  ]
+}

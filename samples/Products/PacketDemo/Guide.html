@@ -1,0 +1,47 @@
+<!doctype html><html lang="ja"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ECU Simulator 08　複数項目の一括通信</title><style>body{max-width:980px;margin:auto;padding:24px;color:#15334a;font:16px/1.8 "Yu Gothic UI",sans-serif}h2{margin-top:2em;border-bottom:2px solid teal}pre,code{font:15px/1.55 Consolas,monospace;padding:3px;background:#edf3f7}pre{padding:14px;overflow:auto}td,th{border:1px solid #acc5d2;text-align:left;padding:8px}table{border-collapse:collapse;width:100%}th{background:#e3f5f2}a{color:#00685f}li{margin:6px 0}img{max-width:100%}</style>
+<h1>仮想 UART で 9 項目をまとめて読み書きする</h1>
+<p>架空の製品を定義した <a href="Packet.xlsx">Packet.xlsx</a> と検査ホスト側の .NET Framework 4.8.1 サンプルを使います。同じ PC の 127.0.0.1:51000 で通信します。実機・仮想 COM・Excel のインストールは実行時に不要です。</p>
+<h2>1　配布版で試す</h2>
+<ol><li>ホスト同梱版 ZIP をすべて展開し、<b>Start-PacketDemo.cmd</b> を実行します。すでにシミュレーター 08 を起動済みなら「一括通信例」を選びます。現在の ECU 状態が Active、ブックが Packet.xlsx であることを確認します。</li>
+<li><b>Run-PacketHost481.cmd</b> を実行します。初期値の読出し、9 項目の更新、不正な書込みの拒否、全バイトの再照合、UART1 での文字列照合を行います。</li>
+<li>ホストに Packet round trip and rollback OK と Completed. が出れば終了です。更新した値はそのまま残ります。「初期化」で製品ブックの初期値へ戻せます。</li></ol>
+<img src="Packet.png" alt="9 項目を書き込んだ直後のシミュレーター画面">
+<p>同梱版の Host481/PacketSample.cs がホスト側の電文生成と解析、Host481/VirtualUartClient481.cs が製品に依存しない通信部分です。開発用ソースでは tests/UartHost481 にあります。サンプルは C# 7.3、VS2022 対応です。ホストはブックを読みません。ECU 側と別に実装した期待電文で照合します。</p>
+<h2>2　パケットの見方</h2>
+<pre>要求   AA 55 ｜ 本文長 2 byte BE ｜ 指令 1 byte ｜ 構造データ ｜ XOR ｜ 03
+応答   55 AA ｜ 本文長 2 byte BE ｜ 応答 1 byte ｜ 構造データ ｜ XOR ｜ 03</pre>
+<p>本文長と XOR の対象は指令または応答コードと構造データです。構造内の位置 0 はコードの直後です。読出し要求は <code>AA 55 00 01 10 10 03</code>。正常読出しのコードは 90、書込みは 20、書込み成功は A0、書込み拒否の本文は FF 02 です。外側の XOR 不一致は返信せずに破棄します。</p>
+<table><tr><th>位置</th><th>内部変数</th><th>型・並び</th><th>書込み例</th><th>実際のバイト</th></tr>
+<tr><td>0</td><td>Sequence</td><td>UInt32 LE</td><td>4000000000</td><td>00 28 6B EE</td></tr>
+<tr><td>4</td><td>Temperature</td><td>Int16 BE</td><td>−125（−12.5 ℃）</td><td>FF 83</td></tr>
+<tr><td>6</td><td>Voltage</td><td>Float32 LE</td><td>13.25 V</td><td>00 00 54 41</td></tr>
+<tr><td>10</td><td>Speed</td><td>UInt16 BE</td><td>3210 rpm</td><td>0C 8A</td></tr>
+<tr><td>12</td><td>Position</td><td>Int32 LE</td><td>−123456</td><td>C0 1D FE FF</td></tr>
+<tr><td>16</td><td>Enabled / Fault</td><td>Bool bit 0 / 3</td><td>0 / 1</td><td>08</td></tr>
+<tr><td>17</td><td>Label</td><td>String U8</td><td>試験A</td><td>07 E8 A9 A6 E9 A8 93 41</td></tr>
+<tr><td>直後</td><td>Blob</td><td>Bytes U16 LE</td><td>4 バイト</td><td>04 00 00 03 FF 55</td></tr></table>
+<p>文字列は UTF-8 のバイト数で数えます。試験A は 3 文字で 7 バイトです。配列内の 03 はデータとして扱います。温度の倍率はホスト側の表示例です。シミュレーターでは生値を保持します。</p>
+<h2>3　Excel だけで製品定義を編集する</h2>
+<p>元ファイルをコピーし、6 行目の見出しとシート名を保って 7 行目以降を編集します。「Excel を開く…」で読み直します。読込成功時は初期状態に戻り、検証失敗時は直前の製品が残ります。通信試験を停止してから切り替えてください。</p>
+<table><tr><th>データ構造の列</th><th>入力方法</th></tr>
+<tr><td>A　構造名</td><td>同じ名前の行を上から順に並べます。1 ブックに複数の構造を定義できます。</td></tr>
+<tr><td>B　変数名</td><td>内部変数シートの名前を指定します。同じ構造内の重複は禁止。受信に使う構造はすべて RAM です。送信専用なら ROM も使用可能です。</td></tr>
+<tr><td>C　バイト順</td><td>BE は上位先、LE は下位先です。数値と U16 の長さ欄に適用します。1 バイト項目にもどちらかを指定します。</td></tr>
+<tr><td>D　長さ方式</td><td>数値は Fixed。String と Bytes は Fixed、U8（1 バイトの長さ）、U16（2 バイトの長さ）。長さはデータのみで長さ欄自身を含みません。</td></tr>
+<tr><td>E　最大バイト</td><td>数値は空欄。String と Bytes は 1～4096、U8 は最大 255。Fixed 時は固定幅です。固定文字列は末尾を 00 で埋め、途中の NUL は禁止。固定 Bytes は指定バイト数に合わせます。</td></tr>
+<tr><td>F　位置</td><td>先頭を 0 としたバイト位置。空欄は直前の項目に続けます。長さ欄があればその先頭を指定します。可変長項目の後は必ず空欄です。</td></tr>
+<tr><td>G　ビット</td><td>Bool のみ 0～7 を指定できます。0 は最下位、位置は必須。同じバイトに置く行は連続させます。空欄の Bool は 1 バイトの 0 / 1 です。</td></tr></table>
+<p>配置の空きバイトと未割当ビットは送信時に 0、受信時は読み飛ばします。構造は最大 4096 バイト。受信では指令を含む本文全体を 4096 バイト以内にします。同じ文字列・配列変数を複数構造で使う場合は上限と固定・可変の区別を揃えます。</p>
+<h3>UART通信シート</h3>
+<ul><li>通常の読出しは要求 <code>hex:10</code>、正常応答 <code>struct:90/Packet</code>。スラッシュの前は HEX のコード、後ろは構造名です。</li>
+<li>書込みは要求 <code>struct:20/Packet</code>、正常応答 <code>struct:A0/Packet</code>。対象変数と定数は空欄、操作は Keep。状態遷移の引数上下限も空欄にします。数値条件は各変数の最小・最大かアクションで指定します。</li>
+<li>書込み時は全項目を一時保持し、アクションでは受信後の変数名を参照します。値の不正や Require の不成立では一部だけ反映することはありません。出力が Reply のときのみ変更を確定します。LOCK 中は例の書込みを拒否します。</li>
+<li>UART1 の <code>INFO?</code> は UTF-8 と CR LF で応答します。名前付き変数はテキスト応答にも使えます。自発送信シートの送信本文にも struct を指定できます。</li></ul>
+<h3>自分で変更を確かめる例</h3>
+<p>コピーの「内部変数」E10 を 60000 から 3000 に変更して再読込すると、Speed が 3210 の書込みは拒否されます。次の要求を配布フォルダーの PowerShell から送ります。一括デモは元の設定用です。</p>
+<pre>.\Host481\bin\Release\UartHost481.exe --hex UART2 "AA5500202000286BEEFF83000054410C8AC01DFEFF0807E8A9A6E9A8934104000003FF556803"
+.\Host481\bin\Release\UartHost481.exe --text "INFO?"</pre>
+<p>拒否フレームは <code>55 AA 00 02 FF 02 FD 03</code>。更新されず、初期値のままなら INFO? の応答は <code>試作機A,123456,12.5,0003FF</code> です。</p>
+<h2>4　適用範囲</h2>
+<p>Excel 製品の仮想 UART が対象です。構造データの String は UTF-8、Bytes は HEX、Float32 は有限の IEEE 754 単精度です。可変長構造の受信には外側の長さ欄が必要です。固定構造では外側の固定長も使えます。演算式は decimal の範囲内で数値変数だけを扱います。単一の {value} を使う操作には従来通り UInt8 / Bool を指定し、広い数値は構造または名前付きのテキスト応答を使ってください。実 COM、CAN、SOME/IP への反映は含みません。</p></html>

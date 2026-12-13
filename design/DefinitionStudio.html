@@ -1,0 +1,83 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>製品定義管理 ｜ 操作試作</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f8;color:#17344b;font:15px/1.65 "Yu Gothic UI",Meiryo,sans-serif}
+header{background:#15334b;color:white;padding:13px 4%;display:flex;gap:16px;align-items:center;flex-wrap:wrap}header strong{font-size:20px}header span{color:#bce6de;font-size:13px}header button{margin-left:auto}
+main{max-width:1200px;margin:auto;padding:24px 3%}h1{font-size:25px;margin:0}h2{font-size:19px;margin:0 0 10px}h3{font-size:16px;margin:15px 0 6px}
+p{margin:6px 0 14px}button,input,select,textarea{font:inherit;color:inherit;padding:8px 13px;border-radius:6px;border:1px solid #b6c8d4;background:white;max-width:100%}
+button{font-weight:600;cursor:pointer;color:#15455c}button:hover{background:#e7f4f2}button:disabled{opacity:.52;cursor:default}
+button.primary{background:#006d63;color:white;border-color:#006d63}button.primary:hover{background:#00574e}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #5ebac9}
+.line,nav{display:flex;align-items:center;flex-wrap:wrap;gap:10px}nav{margin:16px 0 18px;border-bottom:1px solid #c1d2de}nav button{border:none;border-bottom:3px solid transparent;background:none;border-radius:0;padding:10px 20px}nav button.active{color:#00665f;border-color:#00786f}
+.split{display:grid;grid-template-columns:minmax(0,2.45fr) minmax(260px,1fr);gap:16px}section,aside{background:white;border:1px solid #dbe5eb;border-radius:10px;padding:20px;min-width:0;overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:11px 9px;border-bottom:1px solid #e0e8ed;text-align:left}th{font-size:13px;color:#526e80;background:#f1f6f9}
+td input{width:100%;min-width:88px;color:#145c94;padding:7px 8px}td:nth-child(3){min-width:95px}td small{display:block}small,.note{font-size:13px;color:#526e80}
+mark,.pill{background:#d9f2ec;color:#006057;border-radius:5px;padding:3px 8px;font-size:13px;font-weight:bold}tr.changed{background:#fff7df}tr.bad,.error{color:#932a1d;background:#ffece6}
+.bar{display:flex;justify-content:space-between;align-items:center;margin:18px 0 0;gap:9px;flex-wrap:wrap}.box{background:#edf5fa;padding:12px 14px;border-radius:7px;margin:10px 0;white-space:pre-line}
+textarea{width:100%;display:block;margin:7px 0}aside button{margin-top:7px}summary{cursor:pointer;color:#126677;font-weight:bold}details{margin:18px 0 4px}#msg{padding:10px 14px;margin:10px 0;border-radius:6px}#msg:empty{display:none}#msg:not(.error){background:#d9f2ec;color:#005d51}
+[hidden]{display:none!important}.mono{font-family:Consolas,monospace}del{color:#943d29}ins{color:#00665f;text-decoration:none;font-weight:bold}#history td:last-child{min-width:160px}#history button{padding:5px 8px;font-size:13px}
+@media(max-width:850px){.split{grid-template-columns:1fr}section,aside{padding:14px}nav button{padding:8px}header button{margin-left:0}}
+</style>
+<header><strong>ECU　製品定義管理</strong><span>操作試作　｜　架空データ・通信なし・再読込で初期化</span><button id="reset">最初から試す</button></header>
+<main>
+<div class="line"><h1>カメラ ECU　/　CAM-A</h1><span id="ver" class="pill"></span><span id="count" class="note"></span></div>
+<nav><button data-tab="edit">定義を編集</button><button data-tab="diff">変更を確認</button><button data-tab="history">版履歴</button></nav>
+<div id="msg" role="status"></div>
+<div id="edit" class="split"><section><h2>起動と通信の設定</h2>
+<p class="note">青い値を変更できます。Excel で複数の値を縦にコピーし、先頭の入力欄に貼り付ける操作も試せます。</p>
+<table><thead><tr><th>設定項目</th><th>記録済み</th><th>作業中</th><th>単位</th><th>判定</th></tr></thead><tbody id="fields"></tbody></table>
+<div class="bar"><button id="example">変更例を入れる</button><button id="discard">変更を取り消す</button><button id="next" class="primary">変更を確認する →</button></div>
+<details><summary>範囲チェックを試す</summary><p>起動待ちに 0、または CAN ID に 0x800 を入力すると修正箇所を表示します。ID に 0x560 と 0x0560 を入れた場合も違いを確認できます。</p></details>
+</section><aside><h2>参照先と注意点</h2><div id="help"></div><div class="box" id="impact"></div><p class="note">元のシート名とセル位置を併記します。サンプル内の位置と参照先は説明用です。</p></aside></div>
+<div id="diff" class="split" hidden><section><h2 id="dtitle">変更点</h2><p id="origin" class="note"></p><table><thead><tr><th>項目</th><th>変更前</th><th>変更後</th><th>確認先</th></tr></thead><tbody id="changes"></tbody></table><div class="bar"><button data-tab="edit">← 編集に戻る</button></div></section>
+<aside><h2>履歴に記録</h2><label for="reason">変更理由（必須）</label><textarea rows="3" id="reason" placeholder="例　起動仕様の改訂に合わせて待ち時間を延長"></textarea><label for="ref">仕様書番号・依頼番号（任意）</label><input id="ref" placeholder="例　SPEC-042" style="width:100%"><br><button class="primary" id="save">新しい版を記録</button><p class="note">記録後も配布版は変わりません。試作ではブラウザー内にのみ反映されます。</p></aside></div>
+<div id="history" hidden><section><h2>記録済みの版</h2><p class="note">「作業案に戻す」で旧版を下書きにします。復元後も過去の版はすべて残ります。</p>
+<table><thead><tr><th>版</th><th>記録者</th><th>変更理由</th><th>参照</th><th>操作</th></tr></thead><tbody id="versions"></tbody></table>
+<h3>選択した2版の比較</h3><div class="line"><select aria-label="比較元" id="old"></select> → <select aria-label="比較先" id="new"></select></div>
+<table><thead><tr><th>項目</th><th>変更前</th><th>変更後</th><th>確認先</th></tr></thead><tbody id="past"></tbody></table></section></div>
+<p class="note">操作範囲は入力・検証・比較・記録・復元です。Excel、Git、WinMerge、実行中のシミュレーターには接続しません。</p>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const defs=[
+['起動待ち','BootClock','タイマー!C7','ms','起動完了の判定とホストの応答待ち','10～86400000 の整数',10,86400000],
+['報告周期','ReportClock','タイマー!C8','ms','CAN 周期通知と受信タイムアウト','10～86400000 の整数',10,86400000],
+['通知 CAN ID','Report','CAN自発送信!D7','HEX','CAN 受信フィルターとホストの信号定義','0x000～0x7FF の標準 ID'],
+['モード上限','Mode','内部変数!E9','値','3 ビットの信号と書込み可能範囲','0～7 の整数',0,7]];
+let versions=[{v:'r001',a:['600','100','0x560','5'],by:'設計担当',why:'基本設定を作成',ref:'SPEC-001'},{v:'r002',a:['800','100','0x560','7'],by:'設計担当',why:'起動時間とモードの上限を変更',ref:'SPEC-018'}];
+let draft=versions[1].a.slice(),restore='',sel=0;
+const head=()=>versions[versions.length-1], esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+function msg(s,error=false){$('msg').textContent=s;$('msg').className=error?'error':''}
+function valid(v,i){if(i===2)return /^0x[0-9a-f]{1,3}$/i.test(v)&&Number(v)<=2047;return /^\d+$/.test(v)&&Number(v)>=defs[i][6]&&Number(v)<=defs[i][7]}
+function norm(v,i){return !valid(v,i)?v:i===2?'0x'+Number(v).toString(16).toUpperCase().padStart(3,'0'):String(Number(v))}
+function delta(a,b){return defs.flatMap((d,i)=>a[i]===b[i]?[]:[i])}
+function compare(el,a,b){$(el).innerHTML=delta(a,b).map(i=>'<tr><td>'+defs[i][0]+'<small>'+defs[i][2]+'</small></td><td><del>'+esc(a[i])+'</del></td><td><ins>'+esc(b[i])+'</ins></td><td>'+defs[i][4]+'</td></tr>').join('')||'<tr><td colspan="4">変更はありません</td></tr>'}
+function help(){const d=defs[sel];$('help').innerHTML='<b>'+d[0]+'</b><p>'+d[1]+'　'+d[2]+'</p>'+d[5];$('impact').textContent='変更時の確認先\n'+d[4]}
+function update(){
+const a=draft.map(norm),changed=delta(head().a,a),bad=defs.flatMap((d,i)=>valid(draft[i],i)?[]:[i]);
+$('ver').textContent='記録済み '+head().v+'　配布中 r002';
+$('count').textContent=(restore?restore+' を基に復元中　':'')+'変更 '+changed.length+' 件　入力エラー '+bad.length+' 件';
+defs.forEach((d,i)=>{let row=$('r'+i);row.className=bad.includes(i)?'bad':changed.includes(i)?'changed':'';row.lastChild.textContent=bad.includes(i)?'要修正':changed.includes(i)?'変更':'—'});
+$('next').disabled=$('save').disabled=bad.length>0||changed.length===0;
+$('origin').textContent=head().v+' → 作業中　'+(restore?'復元元 '+restore+'　':'')+(bad.length?'入力エラーを修正してください':'追加・変更した項目のみ表示');
+compare('changes',head().a,a);help()}
+function render(){
+$('fields').innerHTML=defs.map((d,i)=>'<tr id="r'+i+'"><td>'+d[0]+'<small>'+d[1]+'</small></td><td class="mono">'+head().a[i]+'</td><td><input aria-label="'+d[0]+'" value="'+esc(draft[i])+'"></td><td>'+d[3]+'</td><td></td></tr>').join('');
+document.querySelectorAll('#fields input').forEach((f,i)=>{f.onfocus=()=>{sel=i;help()};f.oninput=()=>{draft[i]=f.value.trim();msg('');update()};f.onpaste=e=>{const s=e.clipboardData.getData('text').replace(/\r/g,'').replace(/\n$/,'');if(!/[\n\t]/.test(s))return;e.preventDefault();let lines=s.split('\n');if(s.includes('\t')||i+lines.length>defs.length){msg('値だけを縦1列で、残りの行数以内に貼り付けてください。',true);return}draft.splice(i,lines.length,...lines.map(t=>t.trim()));render();msg(lines.length+' 件を貼り付けました。範囲と単位を確認してください。')}});
+update()}
+function past(){compare('past',versions[$('old').value].a,versions[$('new').value].a)}
+function historyPage(){
+$('versions').innerHTML=versions.map((v,i)=>'<tr><td><b>'+v.v+'</b>'+(i===1?' <mark>配布中</mark>':'')+'</td><td>'+v.by+'</td><td>'+esc(v.why)+'</td><td>'+esc(v.ref)+'</td><td><button data-restore="'+i+'" '+(i===versions.length-1?'disabled':'')+'>作業案に戻す</button></td></tr>').reverse().join('');
+for(const id of ['old','new']){$(id).innerHTML=versions.map((v,i)=>'<option value="'+i+'">'+v.v+'</option>').join('');$(id).value=versions.length-(id==='old'?2:1);$(id).onchange=past}past();
+document.querySelectorAll('[data-restore]').forEach(b=>b.onclick=()=>{if(delta(head().a,draft.map(norm)).length){msg('作業中の変更を記録するか、編集画面で取り消してください。',true);return}
+const v=versions[b.dataset.restore];draft=v.a.slice();restore=v.v;$('reason').value=v.v+' の設定を復元　';render();go('diff');msg('復元候補を作成しました。記録するまでは変更されません。')})}
+function go(tab){for(const id of ['edit','diff','history'])$(id).hidden=tab!==id;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));msg('');if(tab==='history')historyPage();if(tab==='diff')update()}
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>go(b.dataset.tab));
+$('example').onclick=()=>{draft=['1200','200','0x562','7'];restore='';$('reason').value='起動時間と報告周期を変更し、通知 ID を移行';render();msg('例を入力しました。「変更を確認する」で比較できます。')};
+$('discard').onclick=()=>{draft=head().a.slice();restore='';$('reason').value=$('ref').value='';render();msg('記録済みの値に戻しました。')};
+$('next').onclick=()=>go('diff');
+$('save').onclick=()=>{if(!$('reason').value.trim()){msg('変更理由を入力してください。',true);return}
+const v='r'+String(versions.length+1).padStart(3,'0');draft=draft.map(norm);versions.push({v,a:draft.slice(),by:'自分',why:$('reason').value.trim(),ref:$('ref').value.trim()});restore='';$('reason').value=$('ref').value='';render();go('history');msg(v+' を記録しました。配布中の r002 は維持されています。')};
+$('reset').onclick=()=>location.reload();render();go('edit');
+</script></html>

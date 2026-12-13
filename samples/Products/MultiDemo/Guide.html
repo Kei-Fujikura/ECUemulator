@@ -1,0 +1,72 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><title>階層型・複数ステートマシンの設計と操作</title>
+<style>body{max-width:1040px;margin:32px auto;padding:0 20px;color:#14364f;font:16px/1.85 "Yu Gothic UI",sans-serif}h2{margin-top:34px;border-bottom:2px solid #086a60}table{border-collapse:collapse;width:100%}td,th{padding:7px 12px;text-align:left;border-bottom:1px solid #ccdce8;vertical-align:top}th{background:#163b55;color:white}code,pre{background:#edf4fa;padding:3px 6px}pre{padding:16px;overflow:auto}img{width:100%}b{color:#07695f}</style>
+<h1>階層型・複数ステートマシン</h1>
+<p>ECU 15　｜　1 台の ECU の中に「運転」と「通信」を持たせる例</p>
+<h2>1　まず動かす</h2>
+<ol><li>ホスト同梱版を展開し、ほかのシミュレーターを閉じて <b>Start-MultiDemo.cmd</b> を開きます。遷移図で Drive の Off、Link の Offline が緑色になります。</li>
+<li><b>Run-MultiHost481.cmd</b> を実行します。仮想 CAN の電源操作と仮想 UART のコマンドを順番に送ります。最後に電源を OFF に戻します。実機、CAN デバイス、仮想 COM ペアは使いません。</li>
+<li>ゆっくり試すときは本体の CAN 欄で Power を選び、入力値 1 で「仮想 CAN 送信」を押します。次にルートの PowerShell から下記コマンドを実行します。元の状態に戻すには本体の「初期化」を押します。</li></ol>
+<pre>$client = ".\Host481\bin\Release\UartHost481.exe"
+&amp; $client --text CHECK
+&amp; $client --text START
+&amp; $client --text MUTE
+&amp; $client --text CHECK
+&amp; $client --text DRIVE?
+&amp; $client --text LINK?</pre>
+<table><tr><th>操作</th><th>Drive</th><th>Link</th><th>確認点</th></tr>
+<tr><td>初期化</td><td>Off</td><td>Offline</td><td>初期値は両方 0</td></tr>
+<tr><td>CAN 0x370 A001</td><td>Powered › Idle</td><td>Online</td><td>1 回の Power イベントで両方が変わり、応答は 0x470 B001 の 1 件</td></tr>
+<tr><td>CHECK</td><td>Powered › Idle</td><td>Online</td><td>Idle の例外ルールで Idle を返す</td></tr>
+<tr><td>START</td><td>Powered › Running</td><td>Online</td><td>子状態だけを切り替え、親のタイマーは継続</td></tr>
+<tr><td>MUTE</td><td>Powered › Running</td><td>Muted</td><td>通信側だけが遷移する</td></tr>
+<tr><td>CHECK</td><td>Powered › Running</td><td>Muted</td><td>親 Powered の共通ルールで ERR を返す</td></tr>
+<tr><td>CAN 0x370 A000</td><td>Off</td><td>Offline</td><td>両方が電源 OFF に戻り、周期処理も停止</td></tr></table>
+<p>Muted は状態名です。この例では状態照会も受け付けます。実製品に合わせてイベントごとの Reply、Reject、Silent を設定してください。</p>
+<img src="Multi.png" alt="Drive と Link の状態を同時表示し、運転中に通信だけを休止した画面">
+<h2>2　階層と並列動作を設計する</h2>
+<p>階層は共通動作をまとめるために使います。Powered に電源 OFF、状態照会、周期処理を置けば、Idle と Running の両方に同じ行を書く必要がありません。並列動作は独立して変わる状態を別のマシンに分けるために使います。Drive と Link の組み合わせをすべて列挙する必要がなくなります。</p>
+<pre>Drive                          Link
+├─ Off                         ├─ Offline
+└─ Powered                     ├─ Online
+   ├─ Idle    （初期子状態）    └─ Muted
+   └─ Running</pre>
+<p>遷移図では、実際に滞在する最下層の状態を枠で表示します。上段にマシン名と親の経路を示します。親のルールは適用先の子状態ごとに展開し、定義行は親の元の行を表示します。親を編集すると継承するすべての子に影響します。上部に全マシンの状態と値を表示し、下のマシン選択で対象を絞れます。オレンジの線は各マシンの直近の変化です。履歴は全体で最新 32 件です。</p>
+<h2>3　Excel・GUI で設定する</h2>
+<p>「入力支援」で「階層と並列」を選択し、「ひな形を別名保存」でコピーします。「状態遷移の編集」→「マシンと階層を編集」で下図を開けます。状態の追加と削除、マシン名、親状態、初期子状態、副マシンの初期値を編集できます。「状態遷移表に戻る」で条件を編集し、「図で確認」で仮入力します。最後に「検証して別名保存」で新しいブックに保存します。仮入力は状態遷移表だけを試し、実通信・電圧評価・自動タイマー・変数演算は本体で確認します。</p>
+<img src="Tree.png" alt="状態構成の GUI 編集例">
+<p>既存の Excel は変更せずに単一マシンとして動きます。階層やマシンを追加するには、Multi.xlsx の「状態構成」シートを対象ブックにコピーして実際の状態一覧に置き換えます。構成のないブックでは GUI の階層編集ボタンは表示されません。見出しは 6 行目、データは 7 行目からです。</p>
+<table><tr><th>列</th><th>設定方法</th></tr>
+<tr><td>A マシン名</td><td>同時に動く単位の名前です。同じマシンの状態には同じ名前を入れます。</td></tr>
+<tr><td>B 状態名</td><td>親と子のすべてを 1 状態 1 行で登録します。ブック内で一意にし、名前が重なる場合は DriveIdle、LinkIdle などと区別します。大文字と小文字を区別します。</td></tr>
+<tr><td>C 親状態</td><td>最上位は空欄にします。下位では直上の親を 1 つ指定します。多段階の親子関係に対応します。</td></tr>
+<tr><td>D 初期子状態</td><td>子を持つ状態は、直接の子を 1 つ指定します。親へ入ると最下層に着くまで初期子をたどります。子を持たない状態では空欄です。</td></tr>
+<tr><td>E 初期値</td><td>主マシンは全行空欄です。主マシンの初期状態は「状態遷移」B4、初期値は D4 です。副マシンはそれぞれ開始状態の 1 行だけに 0～100 の整数を入れます。0 と空欄は別です。</td></tr></table>
+<p>例として 3 台目を加える場合は、マシン名 Monitor で状態 Waiting と Alarm を追加し、Waiting だけ初期値 0 を入れます。状態遷移表に Waiting / Power / 1 / 1 / Alarm / Keep / Reply と Alarm / Power / 0 / 0 / Waiting / Keep / Reply の 2 行を追加します。Power で 3 マシンが同時に変化します。名前変更時にはタイマー、アクション、通信設定などの参照も合わせてください。</p>
+<h2>4　実行順序とエラー処理</h2>
+<ol><li>各マシンは現在状態と共通値を別々に持ちます。受信したイベントは全マシンに渡し、処理開始時点の状態から各 1 行までを選びます。特定のマシンだけで処理したい場合は、そのマシン専用のイベント名を使います。</li>
+<li>現在の子状態から上位に向かって、イベントと入力範囲が一致する最初の行を選びます。子で 10～20 だけ上書きすれば範囲外は親で検索します。子の Reject や Silent も一致として扱います。親から同じ親へ戻る行では現在の子を保持します。別の場所から親に入ると初期子に進みます。</li>
+<li>応答を担当するのは、一致した中で主マシンを最優先とし、次いで「状態構成」への初出順の副マシンです。主が無関係なときは副が応答できます。どのマシンも一致しないときは Reject です。各マシンは出力指定とは独立に遷移先と値更新を適用します。拒否で状態を維持したい場合は同じ状態と Keep を設定します。</li>
+<li>「内部変数」は ECU 全体で共有します。受信データの書込みは応答担当が Reply の場合だけです。Reply 行に結び付いたアクションは上記のマシン順、各マシン内では行順で仮計算します。同じ変数を更新すると後続処理は先行処理の仮値を参照します。入力不正、Require 不成立、演算失敗時はそのイベントの状態・共有変数をまとめて保持します。自発送信はコミット後、選択された Reply 行の定義元に従います。</li>
+<li>タイマーは定義した状態に入ると開始し、離れると解除します。子の切替や別マシンの変化では、引き続き有効な親タイマーの期限を維持します。例では Powered の間だけ 500 ms ごとに Count が進みます。満了イベントも共通配信です。意図しない同期を避けるには固有のイベント名を使います。</li>
+<li>電圧ポートは共有し、電圧遷移は各マシンで子から親へ評価します。連続遷移が循環した場合は全マシンと入力電圧を変更前に戻します。親子循環、別マシンへの直接遷移、初期子や開始行の誤りは読込時に検出します。</li></ol>
+<p>イベントは ECU ごとに順序付けて処理する論理並列方式です。各マシンで 1 つの最下層状態を保持します。直前の子を記憶して再入場する履歴状態、親の内部だけに並列領域を持つ構成、Entry／Exit 専用処理には対応していません。</p>
+<h2>5　ホストからの照会とエンジン単体利用</h2>
+<p>既存の GET /api/v1/ecu は主マシンのままです。全マシンを取得する場合は、同梱版を起動して Postman などから次の GET を実行します。</p>
+<pre>GET http://127.0.0.1:51000/api/v1/machines
+[
+  {"name":"Drive","state":"Running","value":1,"path":["Powered","Running"]},
+  {"name":"Link","state":"Muted","value":1,"path":["Muted"]}
+]</pre>
+<p>以下は再利用用の .NET 8 ライブラリ Ecu.StateMachine だけを使う例です。単体では遷移表・階層・電圧判定を扱います。UART、CAN、式、タイマーはシミュレーター側の機能です。検査ホストは従来どおり .NET Framework 4.8.1 のまま API で接続できます。</p>
+<pre>using Ecu.StateMachine;
+
+var definition = ExcelTable.Load("Multi.xlsx");
+var ecu = new Machine(definition);
+var response = ecu.Apply("Power", 1);
+foreach (var transition in response.All())
+    Console.WriteLine($"{transition.Before.State} → {transition.After.State}");
+ecu.Apply("Begin");
+ecu.Apply("Mute");
+foreach (var item in ecu.Status)
+    Console.WriteLine($"{item.Name}  {string.Join(" / ", item.Path)}  {item.Value}");</pre>
+<p>Machine.Current は主マシン、Machine.Status は全マシン、Apply の戻り値は応答担当です。All() で同じイベントに参加した全遷移を列挙できます。</p></html>

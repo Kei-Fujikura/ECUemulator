@@ -1,0 +1,10 @@
+{
+  "Name": "バイナリ / 固定長 + ETX",
+  "BaudRate": 115200, "DataBits": 8, "Parity": "None", "StopBits": "One",
+  "RxHeaderHex": "AA 55", "RxBodyBytes": 2, "RxTerminatorHex": "03",
+  "TxHeaderHex": "55 AA", "TxTerminatorHex": "03",
+  "Rules": [
+    { "Request": "hex:01 00", "Event": "Read", "Reply": "hex:81 {value}", "Reject": "hex:FF 01" },
+    { "Request": "hex:02 {value}", "Event": "Write", "Reply": "hex:82 {value}", "Reject": "hex:FF 02" }
+  ]
+}

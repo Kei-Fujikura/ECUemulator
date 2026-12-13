@@ -1,0 +1,55 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Ecu.StateMachine\Ecu.StateMachine.csproj" />
+    <ProjectReference Include="..\Ecu.Uart\Ecu.Uart.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="../../samples/Virtual/Console.html" Link="Virtual/Console.html" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true"/>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <Content Include="../../samples/Virtual/channels.json" Link="channels.json" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true"/>
+    <Compile Include="../../samples/StateMachine/VirtualCan.cs" Link="VirtualCan.cs" />
+    <Content Include="../../samples/StateMachine/Level.xlsx" Link="Level.xlsx" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <Content Include="../../samples/StateMachine/Power.xlsx" Link="Power.xlsx" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="../../samples/Products/PacketDemo/Packet.xlsx" Link="Products/PacketDemo/Packet.xlsx" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true"/>
+    <Content Include="../../samples/Products/StreamDemo/Stream.xlsx" Link="Products/StreamDemo/Stream.xlsx" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true"/>
+    <Content Include="../../samples/Products/TimerDemo/Timed.xlsx" Link="Products/TimerDemo/Timed.xlsx" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true"/>
+    <Content Include="../../samples/Products/UartDemo/EcuModel.xlsx" Link="Products/UartDemo/EcuModel.xlsx" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true"/>
+    <Content Include="../../samples/Uart/*.json" Link="Uart/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true"/>
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Ecu.UiSmoke" />
+    <Compile Include="../../src/Shared/ExcelRequest.cs" Link="ExcelRequest.cs" />
+    <Content Include="../../samples/Products/ChainDemo/Chain.xlsx" Link="Products/ChainDemo/Chain.xlsx" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true"/>
+    <Content Include="../../samples/Products/MultiDemo/Multi.xlsx" Link="Products/MultiDemo/Multi.xlsx" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true"/>
+    <Content Include="../../samples/Products/SharedDemo/Shared.xlsx" Link="Products/SharedDemo/Shared.xlsx" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true"/>
+    <Content Include="../../samples/Products/CanDemo/Can.xlsx" Link="Products/CanDemo/Can.xlsx" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true"/>
+    <Content Include="../../samples/Products/Starter/Starter.xlsx" Link="Products/Starter/Starter.xlsx" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true"/>
+  </ItemGroup>
+</Project>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

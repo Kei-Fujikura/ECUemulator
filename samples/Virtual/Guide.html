@@ -1,0 +1,54 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ECU Simulator 04 | 仮想通信の操作と接続仕様</title>
+<style>body{max-width:940px;margin:auto;padding:24px;color:#15334a;font:16px/1.8 "Yu Gothic UI",sans-serif}h2{margin-top:2em;border-bottom:2px solid teal}pre,code{font:15px/1.55 Consolas,monospace;padding:3px;background:#edf3f7}pre{padding:14px;overflow:auto}td,th{border:1px solid #acc5d2;text-align:left;padding:8px}table{border-collapse:collapse;width:100%}th{background:#e3f5f2}a{color:#00685f}li{margin:6px 0}</style>
+<h1>ECU Simulator 04　仮想通信</h1>
+<p>Windows x64 の同一 PC 内で、検査ホストと ECU のやり取りを試します。標準設定の ECU は Ready、値は 20。各通信は同じ状態と値（0～100）を操作します。専用 DLL、仮想 COM、実 CAN、ゲートウェイは不要です。</p>
+<h2>1　最初の試験</h2>
+<ol><li>ZIP 全体を展開して <b>Start-Virtual.cmd</b> を起動します。ウィンドウ上部の仮想通信アドレスを確認します。</li>
+<li>「仮想通信を開く」で <a href="http://127.0.0.1:51000/">操作画面</a> を開きます。Console.html はサーバーが配信します。直接ダブルクリックすると通信できません。</li>
+<li>「UART で 42 を書く」で「REST で送信」。応答 data は 4F4B2034320D0A（OK 42 と CR LF）、本体の値は 42 になります。</li>
+<li>「CAN で読む」で「WebSocket で送信」。応答は ID 0x421、data は 002A。先頭 00 が正常、2A が 10 進数の 42 です。</li>
+<li>「SOME/IP で読む」で送信。returnCode は 0x00、payload は 2A です。続けて CAN で 75 を書き、UART で読み出しても確認できます。</li></ol>
+<p>次に本体で「電圧サンプル」を選びます。ブラウザーで同じ UART 書き込みを繰り返します。Off は応答なし、BATT 12.5 V で Standby（ERR）、続けて ACC 12 V で Active（OK 42）になります。実機への給電はありません。「標準に戻す」で最初の状態に戻せます。</p>
+<h2>2　起動方法と構成</h2>
+<p>Start-Virtual.cmd は <code>Ecu.Simulator.exe --virtual-only</code> を実行し、UDP 待ち受けを省略します。COM は明示的に接続するまで開きません。EXE の通常起動では互換性のため UDP 36102 も使います。SOME/IP ゲートウェイを含む試験では通常起動を使います。ヘッドレス例は配布先のフォルダーで実行します。</p>
+<pre>.\Ecu.Simulator.exe --headless --virtual-only --table Power.xlsx</pre>
+<p>EXE 横の channels.json を編集して再起動します。port が唯一の仮想通信ポート、udp が通常起動時の UDP 有効設定です。channels の name は重複不可で大文字小文字を区別します。type は UART、CAN、CANFD、SOMEIP のいずれか。UART の profile は EXE 基準の JSON パスです。<a href="../Uart/Guide.html">UART 定義の詳細</a>。COM 用ウィンドウの選択は仮想 UART に影響しません。設定変更後は要求例の名前も合わせてください。</p>
+<pre>検査ホスト、ブラウザー、Postman
+    ↓  127.0.0.1 の HTTP / WebSocket
+VirtualServer  接続、要求サイズ、状態・電圧 API
+    ↓
+VirtualBus     チャンネル名と要求種別の照合
+    ├ UART     Receiver と製品別 JSON（COM と共通）
+    ├ CAN      VirtualCan（本体の模擬 CAN と共通）
+    └ SOME/IP  DummyEcu.Process（UDP と共通）
+    ↓
+LevelModel → Excel ステートマシン、電圧入力、内部値</pre>
+<p>仮想通信は 1 要求ずつ ECU を更新します。全クライアントと GUI が同じ ECU を共有します。占有や自動復元はありません。検査手順、合否、DB はホスト側で管理します。検査処理からは通信アダプターを介して使い、実機へ移行する際はそのアダプターを切り替えます。</p>
+<h2>3　API v1</h2>
+<p>REST 基点は <code>http://127.0.0.1:51000/api/v1</code>。本文は JSON、UTF-8、Content-Type は application/json。GET と reset は本文不要です。Postman の Import から <a href="ECU.postman_collection.json">コレクション</a> を読み込みます。ポート変更時は変数 base を修正してください。電圧操作は Power.xlsx 読み込み時に使います。</p>
+<table><tr><th>メソッドと相対パス</th><th>内容</th></tr>
+<tr><td>GET /status</td><td>版、WebSocket 接続数、直近の仮想通信要求</td></tr>
+<tr><td>GET /channels</td><td>チャンネル名・種類・UART 設定</td></tr>
+<tr><td>GET /ecu</td><td>state、value</td></tr>
+<tr><td>POST /ecu/reset</td><td>現在の表の初期状態・電圧へ戻し、仮想 UART 未完データを破棄。SOME/IP の応答選択は維持</td></tr>
+<tr><td>GET /ports</td><td>仮想電圧ポート定義・電圧・ON 状態。標準では空配列</td></tr>
+<tr><td>PUT /ports/BATT</td><td><code>{"voltage":12.5}</code> を指定。BATT 部分はポート名</td></tr>
+<tr><td>POST /exchange</td><td>全方式共通の通信要求。下記の JSON を指定</td></tr></table>
+<p>WebSocket は <code>ws://127.0.0.1:51000/ws/v1</code> に接続します。1 接続で全チャンネルを使えます。exchange と同じ JSON をテキストメッセージ 1 件ずつ送り、送信順に結果を 1 件ずつ受け取ります。別クライアントへの配信はありません。</p>
+<pre>{"version":1,"requestId":"r1","channel":"CAN1","type":"can.tx","id":"0x320","data":""}
+
+{"version":1,"requestId":"r1","channel":"CAN1","pending":false,
+ "frames":[{"type":"can.rx","id":"0x421","fd":false,"extended":false,"data":"002A"}]}</pre>
+<p>version 省略時は 1。requestId は必須の 1～128 文字。要求と結果の照合用で重複排除はしません。data と payload は HEX（空白可、0x なし）。ID は 0x 付き。最大入力は 262144 バイト。未定義チャンネル、形式不正などは HTTP 400 または WebSocket の error。ECU の拒否は正常に処理した通信結果として返します。</p>
+<p><b>無応答の扱い</b>　通信結果の JSON は ECU の物理フレームと区別します。frames が空、または uart.rx の data が null の場合はホストの受信処理にバイトを渡しません。タイムアウトを測るのはホスト側です。UART の detail は調査用で判定には使いません。</p>
+<h2>4　チャンネルごとの書式</h2>
+<table><tr><th>既定の名前と type</th><th>追加フィールドと動作</th></tr>
+<tr><td>UART1～3<br>uart.tx</td><td>data に受信バイト列を指定。順に Text、Binary、Mixed。結果は uart.rx。REST は毎回新しい受信器を使うため全体を一括送信。WebSocket は接続・チャンネルごとに途中まで保持し、pending が true になります。分割の続きは同じ接続から既定 500 ms 以内に送信。期限切れは次の受信で判定。複数フレームを一括送信可能。</td></tr>
+<tr><td>CAN1 / CAN2<br>can.tx</td><td>CAN1 は fd=false、CAN2 は fd=true。標準 ID のみ。0x320 は空データで読出し、0x321 は値 1 バイトで書込み。0x421 の返信は結果 00 正常または 01 拒否、続いて現在値。CAN FD は種別指定のみで、この例のデータ長は同じです。</td></tr>
+<tr><td>ETH1<br>someip.request</td><td>serviceId 0x1234、instanceId 0x0001。methodId 0x0001 は読出し、0x0002 は payload 1 バイトで書込み、0x0003 は 1 バイトの Heartbeat で返信なし。returnCode は 0x00 正常、0x01 拒否、0x03 未知メソッド、0x09 引数不正。</td></tr>
+<tr><td>ETH1<br>someip.raw</td><td>data にヘッダを含む 1 メッセージ全体を指定。例 12340001000000080001000201010000。結果の data もヘッダを含みます。本体の SOME/IP 応答選択は RAW とメッセージの両方に適用します。</td></tr></table>
+<h2>5　サンプルホストと制限</h2>
+<p>配布版の Virtual フォルダーで .NET 8 SDK がある場合は <code>dotnet run --project VirtualHost.csproj -- 51000</code>。本体を先に起動し、標準または電圧サンプルを選んでください。サンプルは書込みと初期化を行います。ソース版は tests/VirtualHost にあります。</p>
+<p>同一 PC の信頼できる開発環境用です。認証はありません。別 PC には公開しません。起動しないときは二重起動、ポート競合、channels.json と UART 定義の誤りを確認します。ブラウザーは本体のボタンから開いてください。別オリジンは拒否します。</p>
+<p>この版は要求応答の試験用です。実デバイスのドライバー、物理タイミング、SOME/IP-SD、CAN の調停・任意 ID の中継・長い FD データ、周期配信、GMSL2 は対象外です。</p></html>

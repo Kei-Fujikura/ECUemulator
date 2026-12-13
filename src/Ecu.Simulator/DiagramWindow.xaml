@@ -1,0 +1,95 @@
+<Window x:Class="Ecu.Simulator.DiagramWindow" x:ClassModifier="internal"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="状態遷移図" Width="1120" Height="754" MinWidth="900" MinHeight="580"
+ FontFamily="Yu Gothic UI" FontSize="14" Foreground="#163B55" Background="#F0F5F9" WindowStartupLocation="CenterOwner">
+ <Window.Resources>
+  <Style TargetType="Button">
+   <Setter Property="Background" Value="White"/><Setter Property="BorderBrush" Value="#B7CAD9"/>
+   <Setter Property="Cursor" Value="Hand"/><Setter Property="Padding" Value="12,6"/><Setter Property="Margin" Value="6,0,0,0"/>
+  </Style>
+  <Style TargetType="DataGrid">
+   <Setter Property="AutoGenerateColumns" Value="False"/><Setter Property="IsReadOnly" Value="True"/>
+   <Setter Property="HeadersVisibility" Value="Column"/><Setter Property="GridLinesVisibility" Value="None"/>
+   <Setter Property="RowHeight" Value="30"/><Setter Property="ColumnHeaderHeight" Value="30"/>
+   <Setter Property="AlternatingRowBackground" Value="#F2F7FB"/><Setter Property="SelectionMode" Value="Single"/>
+   <Setter Property="Background" Value="White"/><Setter Property="BorderBrush" Value="#CBDAE5"/>
+  </Style>
+ </Window.Resources>
+ <Border Background="#F0F5F9" Padding="18,14">
+  <Grid>
+   <Grid.RowDefinitions>
+    <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="1.45*" MinHeight="156"/>
+    <RowDefinition Height="Auto"/><RowDefinition Height="*" MinHeight="100"/><RowDefinition Height="Auto"/>
+   </Grid.RowDefinitions>
+   <DockPanel>
+    <Button DockPanel.Dock="Right" x:Name="EditButton" Content="選択行を編集…" Click="Edit" Background="#09685E" Foreground="White"/>
+    <Button DockPanel.Dock="Right" x:Name="AllButton" Content="全条件を表示" Click="All"/>
+    <Button DockPanel.Dock="Right" x:Name="FollowButton" Content="現在状態を追跡" Click="Follow"/>
+    <StackPanel><StackPanel Orientation="Horizontal"><TextBlock Text="状態遷移図" FontWeight="Bold" FontSize="24" VerticalAlignment="Center"/>
+    <TextBlock x:Name="BookName" Margin="14,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/></StackPanel>
+    <TextBlock x:Name="MachineSummary" TextWrapping="Wrap" Foreground="#07695F" FontWeight="SemiBold"/></StackPanel>
+   </DockPanel>
+   <Border Grid.Row="1" Background="#163B55" CornerRadius="6" Margin="0,12,0,8" Padding="14,9">
+    <DockPanel><TextBlock x:Name="Current" Foreground="#83F2D2" FontSize="18" FontWeight="Bold" VerticalAlignment="Center" MaxWidth="300" TextTrimming="CharacterEllipsis"/>
+     <TextBlock x:Name="LastMove" Margin="22,0,0,0" Foreground="White" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+    </DockPanel>
+   </Border>
+   <Border Grid.Row="2" Background="White" CornerRadius="6">
+    <DockPanel>
+     <DockPanel DockPanel.Dock="Top" Margin="12,6">
+      <Button DockPanel.Dock="Right" Content="全体表示" Click="Fit" Padding="8,2"/>
+      <Slider x:Name="Zoom" DockPanel.Dock="Right" Minimum="0.15" Maximum="1.6" Width="126" Value="1" VerticalAlignment="Center"/>
+      <TextBlock DockPanel.Dock="Right" Margin="4,0,7,0" Text="拡大率"/>
+      <TextBlock x:Name="Legend" Text="緑の枠は現在状態、オレンジの矢印は直近の状態変化。状態名や矢印のラベルで絞り込みます。" Foreground="#47637C" TextTrimming="CharacterEllipsis"/>
+     </DockPanel>
+     <ScrollViewer x:Name="Viewport" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+      <Canvas x:Name="Map" HorizontalAlignment="Center" VerticalAlignment="Center">
+       <Canvas.LayoutTransform><ScaleTransform ScaleX="{Binding ElementName=Zoom,Path=Value}" ScaleY="{Binding ElementName=Zoom,Path=Value}"/></Canvas.LayoutTransform>
+      </Canvas>
+     </ScrollViewer>
+    </DockPanel>
+   </Border>
+   <DockPanel Grid.Row="3" Margin="0,10,0,7">
+    <ComboBox x:Name="MachineFilter" Width="164" Padding="6,3" Margin="0,0,12,0" Visibility="Collapsed" SelectionChanged="ChangeMachine" ToolTip="表示するマシンを選択します"/>
+    <TextBox x:Name="Query" TextChanged="Search" DockPanel.Dock="Right" Width="190" Padding="6,3" ToolTip="状態、イベント、出力、行番号"/>
+    <TextBlock Text="検索   " DockPanel.Dock="Right" VerticalAlignment="Center"/>
+    <TextBlock x:Name="FilterTitle" FontWeight="Bold" FontSize="16" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+   </DockPanel>
+   <Grid Grid.Row="4">
+    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition x:Name="TrailWidth" Width="308"/></Grid.ColumnDefinitions>
+    <DataGrid x:Name="Rows" SelectionChanged="Selected" MouseDoubleClick="OpenRow">
+     <DataGrid.Columns>
+      <DataGridTextColumn Header="定義行" Binding="{Binding Reference}" Width="108"/>
+      <DataGridTextColumn Header="現在状態" Binding="{Binding From}" Width="*"/>
+      <DataGridTextColumn Header="イベント" Binding="{Binding Event}" Width="1.2*"/>
+      <DataGridTextColumn Header="条件" Binding="{Binding Condition}" Width="1.1*"/>
+      <DataGridTextColumn Header="次状態" Binding="{Binding To}" Width="*"/>
+      <DataGridTextColumn Header="更新" Binding="{Binding Update}" Width="65"/>
+      <DataGridTextColumn Header="出力" Binding="{Binding Output}" Width="78"/>
+     </DataGrid.Columns>
+    </DataGrid>
+    <DockPanel Grid.Column="1" x:Name="TrailPanel" Margin="10,0,0,0">
+     <TextBlock DockPanel.Dock="Top" Background="#DCE9F2" Padding="9,5" FontWeight="Bold" Text="状態変化   /   新しい順・最大32件"/>
+     <DataGrid x:Name="Trail" SelectionChanged="PickMove" CanUserSortColumns="False">
+      <DataGrid.Columns>
+       <DataGridTextColumn Header="時刻" Binding="{Binding Clock}" Width="100"/>
+       <DataGridTextColumn Header="経路" Binding="{Binding Route}" Width="*"/>
+      </DataGrid.Columns>
+     </DataGrid>
+    </DockPanel>
+   </Grid>
+   <StackPanel Grid.Row="5">
+    <WrapPanel x:Name="TrialPanel" Visibility="Collapsed" Margin="0,10,0,0">
+     <TextBlock Text="仮入力   " FontWeight="Bold" VerticalAlignment="Center"/>
+     <ComboBox x:Name="EventName" Width="194" Padding="6" SelectionChanged="ChooseEvent"/>
+     <TextBlock Text="   入力値  " VerticalAlignment="Center"/>
+     <TextBox x:Name="Argument" Width="86" Padding="6"/>
+     <Button x:Name="StepButton" Content="1 ステップ進める" Click="Step" Background="#18486A" Foreground="White"/>
+     <Button Content="初期状態へ" Click="Restart"/>
+     <TextBlock Text="    状態遷移の条件だけを確認します" VerticalAlignment="Center"/>
+    </WrapPanel>
+    <TextBlock x:Name="Status" Foreground="#315A75" Margin="0,9,0,0" TextWrapping="Wrap" MaxHeight="48"/>
+   </StackPanel>
+  </Grid>
+ </Border>
+</Window>

@@ -1,0 +1,47 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><title>状態遷移の編集と仮想 CAN</title>
+<style>body{max-width:970px;margin:34px auto;padding:0 18px;color:#14364f;font:16px/1.85 "Yu Gothic UI",sans-serif}h2{margin-top:32px;border-bottom:2px solid #086a60}table{border-collapse:collapse;width:100%}td,th{padding:7px 12px;text-align:left;border-bottom:1px solid #ccdce8}th{background:#163b55;color:white}code,pre{background:#edf4fa;padding:3px 6px}pre{padding:16px;overflow:auto}img{width:100%}b{color:#07695f}</style>
+<h1>状態遷移の編集と仮想 CAN</h1>
+<p>ECU 12　｜　Windows x64　｜　ホスト例 .NET Framework 4.8.1</p>
+<h2>1　机上でロックと解除を試す</h2>
+<ol><li>ホスト同梱版をすべて展開し、ほかのシミュレーターを終了します。ルートの <b>Start-CanDemo.cmd</b> を起動し、Can.xlsx、Ready、共通値 20 を確認します。実 CAN アダプターは不要です。</li>
+<li>本体の画面下部から SetLevel を選択し、入力値 42 で「仮想 CAN 送信」を押します。共通値が 42 になり、送信内容と応答が表示されます。次に Lock を送ると Locked に移ります。SetLevel で 50 を送っても 42 が維持されます。</li>
+<li>「初期化」を押してから <b>Run-CanHost481.cmd</b> を実行すると、外部アプリから下記の順番で要求します。本体の RX は ECU が受信したデータ、TX は ECU が返した ID とデータです。各行を個別に送るには同じフォルダー内の Can.postman_collection.json を Postman にインポートします。</li></ol>
+<table><tr><th>順番</th><th>イベント</th><th>要求 ID と HEX</th><th>応答 ID と HEX</th><th>状態と値</th></tr>
+<tr><td>1</td><td>ReadLevel</td><td>350 A0</td><td>450 B014</td><td>Ready ・ 20</td></tr>
+<tr><td>2</td><td>SetLevel 42</td><td>350 A12A</td><td>450 B12A</td><td>Ready ・ 42</td></tr>
+<tr><td>3</td><td>Lock</td><td>351 C0</td><td>451 D0</td><td>Locked ・ 42</td></tr>
+<tr><td>4</td><td>SetLevel 50</td><td>350 A132</td><td>450 E12A</td><td>Locked ・ 42</td></tr>
+<tr><td>5</td><td>ReadLevel</td><td>350 A0</td><td>450 B02A</td><td>Locked ・ 42</td></tr>
+<tr><td>6</td><td>Lock</td><td>351 C0</td><td>No frame</td><td>Locked ・ 42</td></tr>
+<tr><td>7</td><td>Unlock</td><td>351 C1</td><td>451 D1</td><td>Ready ・ 42</td></tr></table>
+<p>上表の ID と電文は 16 進数です。GUI の入力値は 10 進数です。42 は 2A、50 は 32 になります。6 番の No frame は想定どおりの無応答です。</p>
+<h2>2　ロック中の動作を変更する</h2>
+<img src="Rules.png" alt="状態遷移の一覧と Locked の SetLevel を選択した表示">
+<ol><li>「入力支援」で Can.xlsx を確認します。別の定義を開いているときは、ひな形「仮想 CAN」を選びます。「状態遷移の編集…」を押します。UART 製品も同じ操作で編集できます。</li>
+<li>「現在状態で絞る」で Locked を選び、検索欄に SetLevel と入力します。選択行の下部に現在状態、イベント、条件、次状態、出力が表示されます。</li>
+<li>12 行目の「出力」をダブルクリックして Reject を Silent に変更します。「検証して別名保存…」で MyCan.xlsx を作成します。元ファイルは上書きされません。</li>
+<li>ホスト送信を止めて「初期化して適用」を押します。上の 1～7 をもう一度実行します。4 番も No frame になり、5 番で値が保持されたことが分かります。編集した Excel を Run-CanHost481.cmd にドロップして指定できます。シミュレーターの再起動には Start-CanDemo.cmd にドロップします。</li></ol>
+<p>範囲を分ける練習には、Ready の SetLevel を複製し、元の行を 0～49、新しい行を 50～100 にします。新しい行の次状態を Locked にすると、50 以上を書き込んだ直後にロックします。境界の重複や未定義の遷移先は保存時に検出します。条件に一致する行がなければ状態と値を保持して拒否します。</p>
+<p>Keep は共通値を維持し、Input は入力を保存します。出力と更新は個別に設定します。拒否や無応答のときに値と状態を維持したい場合は Keep と同じ次状態を指定します。新しい状態名を指定するときはその状態から出る行も作ります。GUI は状態遷移の B4、D4 と A～G 列を編集します。削除では A～G 列の定義だけを消し、右側の説明は残します。説明、電圧遷移、アクション、CAN の電文定義は Excel で編集します。保護シート・Excel テーブル形式の編集には対応しません。元のブックが編集中に変わった場合は開き直します。</p>
+<h2>3　CAN通信シートを製品に合わせる</h2>
+<p>6 行目の列名と順序を維持し、7 行目から入力します。既存の製品に追加する場合は「CAN通信」シートをコピーして対応するイベントを「状態遷移」に追加します。サンプル専用の ID は社内仕様に合わせて変更できます。</p>
+<table><tr><th>列</th><th>設定</th></tr>
+<tr><td>A チャンネル</td><td>channels.json で CAN に設定した名前。既定は CAN1。</td></tr>
+<tr><td>B 受信ID ／ E 送信ID</td><td>0x000～0x7FF の標準 ID を文字列で入力します。方向は ECU 視点です。</td></tr>
+<tr><td>C 要求</td><td>A1 {value} のように指定します。{value} は任意の 1 バイトをイベントの入力値にします。ID、長さ、固定部分が一致する行を 1 つだけ選びます。</td></tr>
+<tr><td>D イベント</td><td>状態遷移 B 列と一致させます。入力値ありのイベントには上下限が必要です。</td></tr>
+<tr><td>F 正常応答 ／ G 拒否応答</td><td>Reply と Reject の電文です。{value} は遷移後の共通値を 1 バイトで返します。Silent はフレームを返しません。</td></tr></table>
+<p>本文は 0～8 バイトで、空データは - とします。数値だけの HEX はセルを文字列にして先頭のゼロを残します。入力は 0～255、共通値への保存は 0～100 です。範囲外の値を渡すときは Keep を指定してください。1 電文に {value} は最大 1 個です。UART と状態および共通値を共有できます。UART の内部変数操作や自発送信は CAN イベントでは実行しません。</p>
+<p>このシートがあると固定 CAN サンプルを置き換えます。一致しない要求や別チャンネルではフレームを返しません。シートがない従来のブックでは 0x320、0x321、0x421 の処理を維持します。今回の Excel 応答は標準 ID の Classical CAN 専用です。CAN FD、拡張 ID、周期送信、ISO-TP、実バスのタイミングや仲裁は対象外です。</p>
+<h2>4　ホストから接続する</h2>
+<p>以下は同梱版のルートから PowerShell で実行します。実行時に Excel のチャンネル、受信 ID、要求を読みます。ホスト例ではイベント名を一意にしてください。任意の完成電文を送る場合は --can を使います。</p>
+<pre>.\Host481\bin\Release\UartHost481.exe --can-excel .\Products\CanDemo\Can.xlsx SetLevel 42
+.\Host481\bin\Release\UartHost481.exe --can 0x350 A0</pre>
+<p>既存ホストは System.Net.Http、System.Runtime.Serialization を参照して Host481/VirtualCanClient481.cs を利用できます。HttpClient は再利用します。戻り値が null のときは応答フレームなしです。通信失敗時は例外になります。</p>
+<pre>var can = new VirtualCanClient481(httpClient, 51000);
+var reply = await can.ExchangeAsync("CAN1", 0x350, new byte[] { 0xA1, 42 }, token);</pre>
+<p>REST API の 1 回分です。WebSocket でも同じ要求オブジェクトを使えます。未知の要求や無応答では HTTP 自体は成功し、frames が空配列になります。</p>
+<pre>POST http://127.0.0.1:51000/api/v1/exchange
+Content-Type: application/json
+
+{"version":1,"requestId":"can-1","type":"can.tx","channel":"CAN1","id":"0x350","data":"A12A"}</pre></html>

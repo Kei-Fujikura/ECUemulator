@@ -1,0 +1,65 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <IsTestProject>true</IsTestProject>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Compile Include="../../src/Ecu.Simulator/VariantBook.cs" Link="VariantBook.cs" />
+    <Compile Include="../../src/Ecu.Simulator/VariantXml.cs" Link="VariantXml.cs" />
+    <Compile Include="../../src/Ecu.Simulator/ExcelInputGuides.cs" Link="ExcelInputGuides.cs" />
+    <Compile Include="../../src/Ecu.Simulator/StateDiagram.cs" Link="StateDiagram.cs" />
+    <Compile Include="../../src/Ecu.Simulator/TransitionBook.cs" Link="TransitionBook.cs" />
+    <Compile Include="../../src/Ecu.Simulator/WorkbookXml.cs" Link="WorkbookXml.cs" />
+    <Compile Include="../../src/Ecu.Simulator/CanTable.cs" Link="CanTable.cs" />
+    <Compile Include="../../src/Ecu.Simulator/CommandAddition.cs" Link="CommandAddition.cs" />
+    <Compile Include="../../src/Ecu.Simulator/WorkbookReview.cs" Link="WorkbookReview.cs" />
+    <Compile Include="../../src/Ecu.Simulator/LevelModel.cs" Link="LevelModel.cs" />
+    <Compile Include="../../src/Ecu.Simulator/UartTrace.cs" Link="UartTrace.cs" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.8.0" />
+    <PackageReference Include="xunit" Version="2.5.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.5.3" />
+    <ProjectReference Include="../../src/Ecu.StateMachine/Ecu.StateMachine.csproj" />
+    <Compile Include="../../samples/StateMachine/VirtualCan.cs" Link="VirtualCan.cs" />
+    <Content Include="../../samples/StateMachine/Level.xlsx" Link="Level.xlsx" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../samples/StateMachine/Power.xlsx" Link="Power.xlsx" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Ecu.Uart\Ecu.Uart.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="../../samples/Products/PacketDemo/Packet.xlsx" Link="Products/PacketDemo/Packet.xlsx" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true"/>
+    <Content Include="../../samples/Products/StreamDemo/Stream.xlsx" Link="Products/StreamDemo/Stream.xlsx" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true"/>
+    <Content Include="../../samples/Products/TimerDemo/Timed.xlsx" Link="Products/TimerDemo/Timed.xlsx" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true"/>
+    <Content Include="../../samples/Products/UartDemo/EcuModel.xlsx" Link="Products/UartDemo/EcuModel.xlsx" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true"/>
+    <Content Include="../../samples/Uart/*.json" Link="Uart/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true"/>
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../src/Shared/ExcelRequest.cs" Link="ExcelRequest.cs" />
+    <Content Include="../../samples/Products/ChainDemo/Chain.xlsx" Link="Products/ChainDemo/Chain.xlsx" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true"/>
+    <Content Include="../../samples/Products/MultiDemo/Multi.xlsx" Link="Products/MultiDemo/Multi.xlsx" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true"/>
+    <Content Include="../../samples/Products/SharedDemo/Shared.xlsx" Link="Products/SharedDemo/Shared.xlsx" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true"/>
+    <Content Include="../../samples/Products/CanDemo/Can.xlsx" Link="Products/CanDemo/Can.xlsx" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true"/>
+    <Content Include="../../samples/Products/Starter/Starter.xlsx" Link="Products/Starter/Starter.xlsx" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true"/>
+  </ItemGroup>
+</Project>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

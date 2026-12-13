@@ -1,0 +1,77 @@
+<!doctype html><html lang="ja"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>検査ホスト実装仕様書 | 仮想 UART v1</title><style>body{max-width:980px;margin:auto;padding:24px;color:#15334a;font:16px/1.8 "Yu Gothic UI",sans-serif}h2{margin-top:2em;border-bottom:2px solid teal}pre,code{font:15px/1.55 Consolas,monospace;padding:3px;background:#edf3f7}pre{padding:14px;overflow:auto}td,th{border:1px solid #acc5d2;text-align:left;padding:8px}table{border-collapse:collapse;width:100%}th{background:#e3f5f2}a{color:#00685f}li{margin:6px 0}img{max-width:100%}</style>
+<h1>検査ホスト実装仕様書　仮想 UART v1</h1>
+<p>ECU Simulator 07 ／ Windows x64・C#・.NET 8・VS2022。検査ホストが送信するバイト列と ECU が返すバイト列を、同一 PC 内の WebSocket で受け渡します。実 COM、専用 DLL、管理者権限、Excel のインストールは不要です。架空の製品例を使います。</p>
+<p>時間制御を試すときは Start-TimerDemo.cmd の起動後に Run-TimerHost.cmd または UartHost.exe --timed を実行します。手順と編集例は Products/TimerDemo/Guide.html にあります。以下は従来の UART 製品例です。</p><h2>07　周期通知を受信する場合</h2>
+<p>通常の要求応答のみなら従来の VirtualUartClient.cs が使えます。通知も同時に受け取る場合は <a href="StreamingUartClient.cs">StreamingUartClient.cs</a> を検査ホストへ追加し、1 接続で購読と要求の両方を扱います。動作例は <a href="StreamDemo.cs">StreamDemo.cs</a> です。Start-StreamDemo.cmd で本体を起動してから Run-StreamHost.cmd を実行してください。通知プロトコルと Excel の設定は配布版 Products/StreamDemo/Guide.html にあります。</p>
+<pre>using UartHost;
+using System.Text;
+
+using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+var ct = limit.Token;
+await using var uart = new StreamingUartClient();
+await uart.ConnectAsync(51000, ct);
+await uart.SubscribeAsync("UART1", true, ct);
+var response = await uart.RequestAsync("UART1", Encoding.ASCII.GetBytes("START\r\n"), ct);
+var notice = await uart.Notifications.ReadAsync(ct);
+Console.WriteLine($"{notice.Channel} {notice.Source} {Convert.ToHexString(notice.Data)}");
+await uart.SubscribeAsync("UART1", false, ct);</pre>
+<p>初期状態 Idle から実行すると、最初の通知は Ready です。常時監視では Notifications.ReadAllAsync(ct) を別タスクで読み続けてください。ReadAsync のキャンセルだけでは購読は止まりません。通信結果のデータが null の場合、StreamingUartClient は直ちに null を返します。受信待ち時間は検査ホスト側で管理してください。通信期限超過や送受信エラーでは接続を再利用せず、新規インスタンスで再接続・再購読します。自動再送はありません。</p><h2>1　まず 2 つのアプリを接続する</h2>
+<ol><li>実行版 ZIP を全展開します。旧版を含め起動済みのシミュレーターを閉じ、<b>Start-UartDemo.cmd</b> を実行します。右上に仮想通信のアドレス、表名に EcuModel.xlsx、状態に Active が出ることを確認します。</li>
+<li>同じフォルダーの <b>Run-UartHost.cmd</b> を実行します。別プロセスの検査ホスト例が順に送受信します。末尾に UART demo completed. が出れば手順完了です。終了後は明るさ 42、モード 2 が残ります。</li>
+<li>本体の「初期化」を押すと明るさ 50、モード 0 に戻ります。「標準に戻す」は製品定義自体を解除します。「COM 通信…」は物理・仮想 COM 用です。この試験では使いません。</li></ol>
+<table><tr><th>要求</th><th>実際に期待する応答</th><th>確認内容</th></tr>
+<tr><td>ID? / STATE?</td><td>DEMO-CAM-05 / Active</td><td>正しい製品・状態に接続</td></tr>
+<tr><td>BRIGHT=42 / MODE=2</td><td>OK 42 / OK 2</td><td>独立した 2 変数を更新</td></tr>
+<tr><td>LOCK → BRIGHT=75 → UNLOCK</td><td>Locked → ERR → Active</td><td>拒否された書き込みは反映されない</td></tr>
+<tr><td>BRIGHT? / MODE?</td><td>BRIGHT=42 / MODE=2</td><td>保持値の確認</td></tr>
+<tr><td>UART2 で AA 55 01 00 03</td><td>55 AA 81 2A 03</td><td>UART1 の値を別形式で取得。2A は 42</td></tr></table>
+<p>配布先で PowerShell から個別に操作できます。テキストは UART1 に ASCII と CR LF、HEX は指定チャンネルへ入力したまま送ります。日本語や別の終端には HEX または独自のエンコードを使います。</p>
+<pre>.\UartHost\UartHost.exe --text "BRIGHT=42"
+.\UartHost\UartHost.exe --text "BRIGHT?"
+.\UartHost\UartHost.exe --hex UART2 "AA 55 01 00 03"</pre>
+<p>本体で BATT を 0 V にして「適用」後、--text "ID?" を実行すると約 2 秒で無応答になります。実行ファイルの終了コードは通常 0、無応答 2、API の要求エラー 3、その他の失敗 1。単発モードは受信した ERR もデータとして表示します。cmd は画面確認用です。終了コードを使う場合は EXE を直接起動します。</p>
+<h2>2　既存の検査アプリへ組み込む</h2>
+<p>同じフォルダーの <a href="VirtualUartClient.cs">VirtualUartClient.cs</a> を .NET 8 のホストプロジェクトに追加します。C# 12 を使用します。必要な標準ライブラリは .NET に含まれます。<a href="Program.cs">Program.cs</a> はデモ製品固有の呼出例です。既存プロジェクトにはクライアントだけをコピーします。</p>
+<pre>using System.Text;
+using UartHost;
+
+// 1 回の検査セッション中は接続を共有
+await using var uart = new VirtualUartClient(51000);
+using var stop = new CancellationTokenSource();
+byte[] tx = Encoding.ASCII.GetBytes("BRIGHT?\r\n");
+byte[] rx = await uart.RequestAsync("UART1", tx,
+    TimeSpan.FromSeconds(2), stop.Token);
+string response = Encoding.ASCII.GetString(rx); // CR LF も含む
+
+byte[] raw = await uart.RequestAsync("UART2",
+    Convert.FromHexString("AA55010003"), TimeSpan.FromSeconds(2));</pre>
+<p>検査アプリの通信層で実 COM 用と仮想用の実装を切り替え、フレーム生成と受信解析を共用します。実機用のエンコード、終端検査、チェックサム検証、業務上の判定はホスト側に残してください。画面スレッドでは await を使い、.Result や .Wait() で待機しないでください。接続は初回要求時に開始し、await using で解放します。</p>
+<table><tr><th>結果</th><th>意味と処理</th></tr>
+<tr><td>byte[]</td><td>実際の応答。ERR や FF 02 も受信成功です。製品仕様に従って解析します。</td></tr>
+<tr><td>UartSilenceException</td><td>処理結果を受け取ったが送信バイトがないため、指定期限まで待機。電源、未定義要求、Silent を確認します。TimeoutException より先に捕捉します。</td></tr>
+<tr><td>SimulatorRequestException</td><td>チャンネル不一致などのシミュレーター要求エラー。設定を確認します。</td></tr>
+<tr><td>InvalidDataException</td><td>未完の UART フレーム、複数応答、照合失敗など。ヘッダ・終端・固定長を確認します。</td></tr>
+<tr><td>TimeoutException / WebSocketException / IOException</td><td>接続待ち、通信期限超過、切断など。書き込みが既に実行されている場合があります。自動再送は行いません。再接続後は読出しで状態を照合します。</td></tr>
+<tr><td>OperationCanceledException</td><td>呼び出し元の中止。送信済みの ECU 動作は取り消せません。</td></tr></table>
+<p>クライアントは接続単位で要求を直列化し、キュー待ち・接続・送受信を合計した期限を使います。サンプルで想定するのは 1 要求 1 応答です。通信失敗時に接続を破棄し、次の呼び出しで改めて接続します。1 MiB を超える JSON 応答は拒否します。</p>
+<h2>3　専用 DLL を使わず直接接続する場合</h2>
+<p>既定は <code>ws://127.0.0.1:51000/ws/v1</code>。メッセージは UTF-8 の JSON テキストです。WebSocket の断片を EndOfMessage まで連結して 1 件として解析します。1 要求の上限は JSON 全体で 262144 バイトです。HEX には空白を使用可能、0x は付けません。UART 本文の文字コードは Excel 定義に従います。</p>
+<pre>{"version":1,"type":"uart.tx","channel":"UART1","requestId":"u1","data":"49443F0D0A"}
+
+{"version":1,"requestId":"u1","channel":"UART1","pending":false,
+ "frames":[{"type":"uart.rx","data":"44454D4F2D43414D2D30350D0A","detail":"…"}]}</pre>
+<p>上記は ID? と CR LF に対する応答です。requestId はホストが生成する 1～128 文字の照合用 ID です。重複排除機能はありません。error があれば要求エラーです。成功時は version、requestId、channel を照合し、frames の各 data だけをバイトに戻します。detail は調査用です。frames が空または data が null の場合、ホストの UART 受信関数へバイトを渡しません。</p>
+<p>独自の分割送信では同一 WebSocket・同一チャンネルで送信し、pending=true なら受信バッファに残りがあります。各送信に JSON の処理結果が返ります。Excel の間隔設定を超えると次の受信時に未完分が破棄されます。複数フレームの連結で複数応答が返る場合は順番に処理します。同梱 RequestAsync は完全な 1 フレーム用で、分割送信には使いません。サーバーからの定期的な自発送信には非対応です。</p>
+<h2>4　REST による確認</h2>
+<p>Postman から <code>POST http://127.0.0.1:51000/api/v1/exchange</code> に同じ JSON を送れます。Content-Type は application/json。REST は要求をまたいで UART の途中データを保持しません。無応答も HTTP 200 の処理結果になるので UART の応答とは区別します。</p>
+<table><tr><th>パス（/api/v1 以下）</th><th>用途</th></tr>
+<tr><td>GET /channels</td><td>対象名を確認。製品定義から追加された UART は profile が Excel</td></tr>
+<tr><td>GET /uart/examples</td><td>Excel の要求例一覧。可変引数の例は 1</td></tr>
+<tr><td>GET /variables</td><td>変数名・型・表示用の値（文字列）・単位・属性。検査ロジックと切り離したデバッグ用</td></tr>
+<tr><td>GET /ecu</td><td>state と従来の共通値 value。Brightness などの名前付き変数は別管理</td></tr>
+<tr><td>PUT /ports/BATT</td><td>例 {"voltage":12.5}。ACC は /ports/ACC</td></tr>
+<tr><td>POST /ecu/reset</td><td>現在の製品を初期化。試験前に他のクライアントが使っていないことを確認</td></tr></table>
+<p>ポート変更時は channels.json の port を変更して再起動し、ホスト側で <code>$env:ECU_PORT="51001"</code> などを指定します。接続先は同一 PC 限定です。認証と排他所有はありません。GUI と全ホストが同じ ECU を共有します。試験中に Excel を読み替えると状態と受信バッファが初期化されるので、ホストの送信を止めてから行ってください。</p></html>
+
+
