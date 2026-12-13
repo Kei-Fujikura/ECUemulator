@@ -3,9 +3,12 @@ param([switch]$DocsOnly)
 $ErrorActionPreference='Stop'
 Push-Location $PSScriptRoot
 try {
-    $pages = @('Start','Design','Specification')
+    $pages = @('Start','Product','Design','Specification')
     $content = foreach ($page in $pages) {
         $article = (ConvertFrom-Markdown -Path "docs/$page.md").Html
+        foreach ($target in $pages) {
+            $article = $article.Replace('href="'+$target+'.md"','href="#'+$target+'"')
+        }
         "<article id='$page'>$article</article>"
     }
     $template = Get-Content docs/Layout.html.in -Raw -Encoding utf8

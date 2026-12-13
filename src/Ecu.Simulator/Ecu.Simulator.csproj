@@ -34,6 +34,7 @@
     <Content Include="../../samples/Products/SharedDemo/Shared.xlsx" Link="Products/SharedDemo/Shared.xlsx" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true"/>
     <Content Include="../../samples/Products/CanDemo/Can.xlsx" Link="Products/CanDemo/Can.xlsx" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true"/>
     <Content Include="../../samples/Products/Starter/Starter.xlsx" Link="Products/Starter/Starter.xlsx" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true"/>
+    <Content Include="../../samples/Products/Starter/LockLesson.xlsx" Link="Products/Starter/LockLesson.xlsx" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true"/>
   </ItemGroup>
 </Project>
 

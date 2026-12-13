@@ -9,110 +9,619 @@ main{max-width:1000px;margin:auto;padding:18px}article{background:white;border:1
 h1{font-size:1.8rem;line-height:1.4;margin:0 0 1em}h2{color:var(--accent);font-size:1.32rem;margin:1.7em 0 .5em;border-bottom:1px solid #d4dfe8}h3{font-size:1.1em}td,th{border:1px solid #cfdae3;padding:8px 12px;text-align:left;vertical-align:top}th{background:var(--light)}tr:nth-child(even){background:#f8fafc}table{border-collapse:collapse;width:100%;font-size:.94rem}p,li,td,th{overflow-wrap:anywhere}li{margin:.4em 0}code{font: .92em/1.6 Consolas,monospace;background:#edf2f6;padding:.13em .28em;border-radius:3px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#142f43;color:#eff8ff;padding:16px;border-radius:6px}pre code{background:none;padding:0}blockquote{margin:1em 0;padding:2px 18px;background:var(--light);border-left:4px solid var(--accent)}
 @media(max-width:660px){body{font-size:14px}nav b{width:100%}nav a,button{font-size:13px;padding:4px 8px}table{display:block;overflow:auto}td{min-width:105px}main{padding:8px}}
 @media print{body{background:white;font-size:10pt}nav{display:none}main,article{padding:0;border:0}article+article{break-before:page}h1,h2,h3{break-after:avoid}pre,tr,blockquote{break-inside:avoid}pre{background:white;color:black;border:1px solid #aaa}}
+.bench{display:grid;grid-template-columns:1fr 1.1fr 1fr;align-items:stretch;gap:12px;margin:1.5em 0;text-align:center;break-inside:avoid}
+.bench>div{align-content:center;background:#eef4fa;border:1px solid #bfd2e1;border-radius:8px;padding:12px 6px}
+.bench strong{font-size:1.12em}.bench>div:last-child{background:var(--light);color:#00584d;border-color:#99cfc4}
+.bench .exchange{background:white;border:0;font-size:.95em;line-height:2.1}
+
+.steps{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:.95em}.steps a{color:var(--accent);text-underline-offset:4px}
+#Start a[id],#Product a[id]{display:inline-block;scroll-margin-top:145px}
+@media(max-width:760px){.bench{grid-template-columns:1fr 1fr;gap:6px}.bench .exchange{grid-column:1/-1;grid-row:2}.bench>div{font-size:.92em;overflow-wrap:anywhere}}
+@media print{.steps{display:none}}
+@media screen{article{overflow-wrap:anywhere}#Product table{display:block;overflow-x:auto}#Product td,#Product th{min-width:5em}#Product table code{white-space:nowrap}article{scroll-margin-top:152px}}
+@media print{#Product table{font-size:8.5pt}#Product td,#Product th{padding:4px}}
 </style>
-<nav><b>EcuSimulator　/　仮想 ECU</b><a href="#Start">01 入門書</a><a href="#Design">02 設計書</a><a href="#Specification">03 仕様書</a><button onclick="window.print()">印刷</button></nav>
-<main><article id='Start'><h1 id="uart">01　入門書 ｜ 仮想 UART で値を書いて読み返す</h1>
-<p><strong>ゴール</strong>　模擬製品の明るさを 10 から 42 に変更し、再読出しと初期化を確認する。Windows x64 用 Handbook ZIP には実行ファイル、Excel 定義、試行用クライアントを収録。最初の通信では Excel 本体、実 COM ポート、CAN 機器、別のゲートウェイは不要。</p>
-<h2 id="section">初回の手順</h2>
-<ol>
-<li>ZIP を展開する。既に開いているシミュレーターを閉じ、検査ホストの自動送信を止める。練習で値を変更し、最後に ECU 全体を初期化する。</li>
-<li><strong>01-Start.cmd</strong> を開く。本体に CAM-01、Active、Level 10 が表示されることを確認する。起動対象は Runtime/Products/Series/StarterSeries.xlsx。仮想通信の待受は 127.0.0.1 の 51000。</li>
-<li>本体で「通信」→「UART モニター」を開く。<strong>02-Try.cmd</strong> を実行し、次の 3 組が順に表示されることを確認する。最後の値は 10 に戻る。途中の値を見たい場合は次の Postman 手順を使う。</li>
-<li>使い終えたらシミュレーターのウィンドウを閉じる。</li>
-</ol>
+<nav><b>EcuSimulator　/　仮想 ECU</b><a href="#Start">01 入門書</a><a href="#Product">製品定義の実習</a><a href="#Design">02 設計書</a><a href="#Specification">03 仕様書</a><button onclick="window.print()">印刷</button></nav>
+<main><article id='Start'><h1 id="section">01　入門書 ｜ 実機が届く前に、検査アプリの通信を試す</h1>
+<p>検査アプリで製品の明るさを 42 % に設定したとします。「設定できた」と返事があっても、もう一度製品に問い合わせたとき、本当に 42 % が返ってくるでしょうか。</p>
+<p>実機が手元になくても、このやり取りを PC だけで試せます。<strong>EcuSimulator が製品 ECU の代役</strong>です。要求を受け取り、製品の状態や設定値を覚え、次の問い合わせに答えます。</p>
+<div class="steps"><a href="#first-run">初回の起動</a><a href="#observe">途中の値を見る</a><a href="#change">製品を変える</a><a href="#connect">自社アプリとつなぐ</a><a href="#help">困ったとき</a></div>
+<h2 id="section-1">机の上に、何を用意するのか</h2>
+<p>普段は検査 PC と製品をケーブルでつなぎます。今回は同じ PC の中で、検査する側と製品側の二つのプログラムを動かします。</p>
+<div class="bench" role="group" aria-label="同じ PC 上での通信例">
+<div><strong>検査する側</strong><br>初回は 02-Try.cmd<br>後で自社の検査アプリ</div>
+<div class="exchange">設定を要求　SET=42 →<br>← OK 42　受け付けた<br>値を確認　GET? →<br>← LEVEL=42　現在値</div>
+<div><strong>製品の代役</strong><br>01-Start.cmd で起動<br>EcuSimulator が<br>明るさを 10 → 42 に変更</div>
+</div>
+<ul>
+<li><strong>検査する側</strong>が、何をどの順で送るかを決めます。自社の検査手順、合否判定、履歴保存は検査アプリが担当します。</li>
+<li><strong>製品の代役</strong>は、Excel に書かれた製品のルールに従います。たとえば「動作中なら 0～100 の値を受け付ける」というルールです。Excel は起動時に読み込まれるので、練習中に開いておく必要はありません。</li>
+<li><strong>二つをつなぐ経路</strong>が仮想 UART です。普段の UART で送るバイト列を、同じ PC 内の通信で受け渡します。初回は配線、COM ポートの割当、別のゲートウェイは不要です。</li>
+</ul>
+<p>ここで確かめられるのは、定義した製品の応答に対して検査アプリが意図どおり動くかです。実機の電気特性、配線、実際の通信タイミングや、製品そのものが仕様を満たすかは、実機で確認します。</p>
+<h2 id="section-2"><a id="first-run"></a>まず、付属の検査役とダミー製品を動かす</h2>
+<p>Windows x64 版の実行ファイル付き ZIP をすべて展開し、<code>Guide.html</code> と同じフォルダーを開きます。初回は Excel、Visual Studio、Postman のインストールも、自社データの準備も不要です。</p>
+<blockquote>
+<p>練習の最後にダミー製品全体を初期化します。ほかの検査ホストからの送信を止め、起動済みのシミュレーターを閉じてから始めてください。</p>
+</blockquote>
+<h3 id="section-3">1　製品を用意する</h3>
+<p><strong>01-Start.cmd</strong> をダブルクリックします。サンプル製品が読み込まれ、検査側からの要求を待ちます。この時点ではまだ明るさは変わりません。</p>
 <table>
 <thead>
 <tr>
-<th>送信</th>
-<th>応答</th>
-<th>確認できること</th>
+<th>画面で探すもの</th>
+<th>表示例</th>
+<th>読み方</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>SET=42</td>
-<td>OK 42</td>
-<td>変数 Level に 42 を記録</td>
+<td>上部の品番</td>
+<td>CAM-01</td>
+<td>どの製品をまねているか</td>
 </tr>
 <tr>
-<td>GET?</td>
-<td>LEVEL=42</td>
-<td>別の要求でも値を保持</td>
+<td>上部の現在状態</td>
+<td>Active</td>
+<td>製品が動作中で、設定を受け付けられる</td>
 </tr>
 <tr>
-<td>初期化後の GET?</td>
-<td>LEVEL=10</td>
-<td>定義の初期値に戻った</td>
+<td>「内部変数」の Level 行の現在値</td>
+<td>10 %</td>
+<td>製品が覚えている明るさ</td>
 </tr>
 </tbody>
 </table>
-<h2 id="ver.21">Ver.21 の画面操作</h2>
-<p>画面上部に製品と現在状態、下部に操作結果を表示する。中央のタブを切り替えても確認できる。表示が省略された場合はマウスを重ねる。</p>
+<p>このウィンドウは開いたままにします。やり取りを製品側でも見たいときは「通信」→「UART モニター」を開きます。</p>
+<h3 id="section-4">2　検査役から要求を送る</h3>
+<p>同じフォルダーの <strong>02-Try.cmd</strong> をダブルクリックします。別のウィンドウが開き、次の順で自動実行されます。最初は長い英数字を飛ばし、短い返事の行を上から読んでください。</p>
+<table>
+<thead>
+<tr>
+<th>検査役の操作</th>
+<th>返事の行</th>
+<th>製品の中で起きたこと</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SET=42</code> で明るさを設定</td>
+<td><code>OK 42</code></td>
+<td>Level が 10 から 42 に変わる</td>
+</tr>
+<tr>
+<td><code>GET?</code> で読み返す</td>
+<td><code>LEVEL=42</code></td>
+<td>先ほどの値を覚えている</td>
+</tr>
+<tr>
+<td>シミュレーターに初期化を指示</td>
+<td>表示なし</td>
+<td>Level が初期値 10 に戻る</td>
+</tr>
+<tr>
+<td>もう一度 <code>GET?</code></td>
+<td><code>LEVEL=10</code></td>
+<td>初期値を読み返せた</td>
+</tr>
+</tbody>
+</table>
+<p><strong>この三つの返事が順に出れば、最初の通信は完了です。</strong> 最後に画面が 10 % でも正常です。初期化は検査役が練習用に挟んだ操作です。値を読み出すだけで 10 に戻るわけではありません。</p>
+<p>ここで終える場合は、検査役の画面でキーを押し、シミュレーターを閉じます。途中の 42 % を自分で確認したい場合は、製品側を起動したまま次へ進みます。</p>
+<h2 id="section-5">もっと確かめたいときは、どちらか一方を変える</h2>
+<table>
+<thead>
+<tr>
+<th>確かめたいこと</th>
+<th>変えるもの</th>
+<th>そのまま使うもの</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>42 % を画面で見たい</td>
+<td>検査役を Postman に替え、手動で送る</td>
+<td>サンプル製品 CAM-01</td>
+</tr>
+<tr>
+<td>初期値が違う製品を試したい</td>
+<td>Excel のコピーで初期値を変更する</td>
+<td>同じ読出し要求 <code>GET?</code></td>
+</tr>
+<tr>
+<td>自社の検査手順を試したい</td>
+<td>検査役を自社アプリに替える</td>
+<td>まずは通信確認済みの CAM-01</td>
+</tr>
+</tbody>
+</table>
+<h3 id="section-6"><a id="observe"></a>途中で止めて、42 % を見る</h3>
+<p>Postman に <code>FirstRun.postman_collection.json</code> を取り込みます。PowerShell の実行が制限されている場合も、製品側の起動後にここから試せます。<strong>02-Try.cmd との同時実行は避けてください。</strong></p>
+<ol>
+<li>一覧の 01、02 を順に Send します。利用できる通信経路と、製品が受け付ける要求例を確認できます。</li>
+<li>03「SET=42」を Send して、ここで止めます。製品側の「内部変数」で Level が 42 になり、現在状態は Active のままです。明るさが変わっても、製品は動作を続けています。</li>
+<li>04「GET?」を送ります。製品からの返事は 16 進数です。続いて 05 を送ると、シミュレーターの内部変数を文字で確認できます。Level の値は 42 です。</li>
+<li>06 で初期化し、07 で読み返します。画面の Level も 10 に戻ります。</li>
+</ol>
+<p>04 は製品への問い合わせ、05 はシミュレーター内部の確認です。実機でも使う検査手順では、製品からの返事を使ってください。</p>
+<h3 id="section-7"><a id="change"></a>製品の初期値を 15 % に変える</h3>
+<ol>
+<li><code>Runtime/Products/Series/StarterSeries.xlsx</code> を作業用フォルダーにコピーします。原本を残すと、いつでも同じ練習をやり直せます。</li>
+<li>コピーを Excel で開き、「内部変数」シートの Level 行にある初期値（C7）を 10 から 15 に変更し、保存して閉じます。</li>
+<li>送信を止め、製品側の「定義を開く」→「品番・動作…」→「シリーズを開く」でコピーを選びます。CAM-01 を選んで「この品番で初期化」を押します。</li>
+<li>画面で Level が 15 になったら、Postman の <strong>04 だけ</strong>を送ります。読出し結果は <code>LEVEL=15</code>（終端込みで <code>4C4556454C3D31350D0A</code>）です。先に 03 を送ると 42 に上書きされます。</li>
+</ol>
+<p>同じコピーを再編集したときは「再読込」でファイルを読み直します。「初期化」は既に読み込んだ内容に戻す操作です。どちらも現在の状態や値をリセットします。</p>
+<p>元の練習に戻るにはシミュレーターを閉じ、01-Start.cmd で起動し直します。02-Try.cmd は初期値 10 を前提にしています。</p>
+<h2 id="section-8"><a id="connect"></a>自社の検査アプリにつなぐには</h2>
+<p>まずは CAM-01 のまま、付属の検査役を自社のアプリに置き換えます。既存の検査手順と、実機の COM ポートへ送受信する部分を分けて考えます。机上試験では送受信先を仮想 UART に切り替えます。COM ポート専用のアプリをそのまま起動しても、この仮想 UART には接続されません。</p>
+<h3 id="section-9">既存の検査手順から 1 往復だけ試す</h3>
+<p>初めは値を変えない <code>GET?</code> がおすすめです。元の CAM-01 を起動した直後なら、末尾に改行（CR LF）を付けて送り、<code>LEVEL=10</code> と改行が返ることを確認します。</p>
+<p>.NET Framework 4.8.1 を使う場合は、配布 ZIP の展開先で PowerShell を開き、次のコマンドで同じ問い合わせを試せます。01-Start.cmd で起動した製品側のウィンドウは開いたままにします。</p>
+<pre><code class="language-powershell">.\Host481\bin\Release\UartHost481.exe --excel .\Runtime\Products\Series\StarterSeries.xlsx GetLevel
+</code></pre>
+<p>実行結果に <code>UART1 4745543F0D0A -&gt; LEVEL=10</code> と出れば、Excel から要求を組み立て、製品の初期値を読み出せています。実装は <code>Host481/UartHost481.sln</code> の <code>Program.cs</code>（要求の選択）、<code>ExcelRequest.cs</code>（電文の組立）、<code>VirtualUartClient481.cs</code>（送受信）の順で追えます。自社に Excel 読込処理がある場合は、送受信部分から参照してください。</p>
+<h3 id="section-10">自社製品のルールを一つずつ足す</h3>
+<p><a href="#Product">製品定義の実習</a> では、明るさの設定に「ロック中は読めるが書けない」という条件を加えます。Excel の 2 シートを編集し、応答と値の変化を確認できます。</p>
+<p>最初は、自社製品でよく使う読出し要求を一つ選びます。「どの状態で、何を受け取ったら、何を返すか」を決めます。次に書込みと読出しを組にし、値が保持されることを確認します。電源条件や応答しない条件は、その後で追加できます。</p>
+<p>例として、先ほどの <code>SET=42</code> がどこで決まるかを示します。StarterSeries.xlsx の各シートの 7 行目を見比べてください。</p>
+<table>
+<thead>
+<tr>
+<th>決めたいこと</th>
+<th>Excel シート</th>
+<th>サンプルの例</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>検査役から何を送るか</td>
+<td>ホスト通信</td>
+<td>SetLevel、入力値 42、受信形式 Text、待ち時間 2000 ms</td>
+</tr>
+<tr>
+<td>製品がどこで 1 件の終わりと判断するか</td>
+<td>UART設定</td>
+<td>UART1、UTF-8、終端 0D 0A</td>
+</tr>
+<tr>
+<td>どの文字列を設定要求とみなすか</td>
+<td>UART通信</td>
+<td><code>text:SET={value}</code> から数値を取り出し、SetLevel として扱う</td>
+</tr>
+<tr>
+<td>いつ受け付けるか</td>
+<td>状態遷移</td>
+<td>Active で値が 0～100 なら応答する</td>
+</tr>
+<tr>
+<td>値をどこに覚えるか</td>
+<td>内部変数</td>
+<td>Level、初期値 10、RAM</td>
+</tr>
+</tbody>
+</table>
+<p>「ホスト通信」は Excel 対応の検査役が参照します。02-Try.cmd が実行する Client.ps1 と付属の Postman 例は送信値が固定です。</p>
+<h2 id="section-11"><a id="help"></a>期待どおりに動かないとき</h2>
+<table>
+<thead>
+<tr>
+<th>見えていること</th>
+<th>最初に確かめること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>01-Start.cmd が見つからない</td>
+<td>GitHub Releases の Windows x64 用 ZIP を展開したか確認します。ソースから起動する手順は末尾にあります。</td>
+</tr>
+<tr>
+<td>検査役が接続できない</td>
+<td>製品側を先に起動し、上部の仮想通信が <code>127.0.0.1:51000</code> か確認します。同じポートで複数起動していないかも確認します。</td>
+</tr>
+<tr>
+<td>画面が 10 のまま</td>
+<td>検査役に <code>LEVEL=42</code> が出ていれば、書込み後に初期化まで進んでいます。Postman の 03 で止めてみます。</td>
+</tr>
+<tr>
+<td><code>ERR</code> が返る</td>
+<td>製品側まで要求が届いています。品番、現在状態、入力値の範囲を確認します。</td>
+</tr>
+<tr>
+<td><code>pending</code> が true で返事がない</td>
+<td>製品が電文の続きを待っています。終端や長さを確認し、HTTP では 1 回の要求に 1 フレーム全体を含めます。</td>
+</tr>
+<tr>
+<td>Excel を変えても反映されない</td>
+<td>編集したコピーと読み込んだファイルが同じか確認し、保存して閉じてから「再読込」します。</td>
+</tr>
+</tbody>
+</table>
+<h2 id="section-12">必要になったときの参照用</h2>
+<h3 id="section-13">変数や電圧、状態の変化を追う</h3>
 <ul>
-<li><strong>内部変数</strong>　名前で検索し、必要な行の「監視」にチェックを入れる。検索欄を空にして「監視対象のみ」を選ぶと、選んだ変数をまとめて確認できる。監視対象は同じ定義の再読込や初期化では維持され、品番の切替や終了で解除される。</li>
-<li><strong>電圧入力</strong>　ポートがある製品で表示される。数値は Enter または「適用」で反映し、未反映の入力は Esc で取り消せる。エラーは該当行で確認する。スライダーは即時反映。「適用」を右クリックすると最小・最大を選べる。</li>
-<li><strong>通信</strong>　UART モニターと COM 通信を開ける。仮想 CAN と SOME/IP は必要な項目を展開する。</li>
-<li><strong>状態遷移図</strong>　6 状態以上では「現在状態の前後」から開始する。周囲はスクロールで確認できる。「全体表示」で全状態に戻る。</li>
-<li><strong>定義変更</strong>　Excel を原本として編集・保存する。「再読込」はファイルを読み直し、「初期化」は読込済みの定義で状態と値を戻す。どちらも実行前にホストの送信を止める。</li>
+<li><strong>内部変数</strong>　名前で検索し「監視」にチェックを入れます。検索欄を空にして「監視対象のみ」を選ぶと、選択した変数をまとめて見られます。同じ定義の再読込や初期化では選択を維持し、品番切替や終了で解除します。</li>
+<li><strong>電圧入力</strong>　電圧ポートを定義した製品で表示されます。数値は Enter または「適用」で反映し、未反映の入力は Esc で取り消せます。スライダーは即時反映です。「適用」を右クリックすると最小・最大を選べます。</li>
+<li><strong>状態遷移図</strong>　6 状態以上では現在状態と直接つながる状態を表示します。「全体表示」で全状態に切り替えられます。</li>
+<li><strong>通信</strong>　UART モニターや COM 通信を開けます。仮想 CAN と SOME/IP は必要な項目を展開します。</li>
 </ul>
-<h2 id="postman-1">Postman で 1 件ずつ試す</h2>
-<p>FirstRun.postman_collection.json を取り込み、上から順に Send する。03 の後で本体の Level を見る。05 では変数一覧、06 では初期化、07 では初期値の読出しを確認できる。PowerShell を実行できない環境ではこの手順だけでよい。</p>
+<h3 id="postman">Postman の電文を読む</h3>
+<p>次は 03 の設定要求です。HTTP は PC 内で電文を運ぶために使います。UART の送信内容は <code>data</code> の部分です。</p>
 <pre><code class="language-http">POST http://127.0.0.1:51000/api/v1/exchange
 Content-Type: application/json
 
 {&quot;version&quot;:1,&quot;requestId&quot;:&quot;set-42&quot;,&quot;channel&quot;:&quot;UART1&quot;,&quot;type&quot;:&quot;uart.tx&quot;,&quot;data&quot;:&quot;5345543D34320D0A&quot;}
 </code></pre>
-<p>UART1 の文字コードは UTF-8。この要求は ASCII 範囲の文字で、53 45 54 が SET、3D が等号、34 32 が 42、0D 0A が終端の CR LF。受信した frames の先頭の data が 4F4B2034320D0A なら OK 42 と CR LF である。</p>
-<h2 id="excel-1">Excel で追う 1 本の要求</h2>
-<p>StarterSeries.xlsx のコピーを開き、下の順で 7 行目を確認する。元のサンプルは残す。</p>
+<p><code>53 45 54</code> は SET、<code>3D</code> は等号、<code>34 32</code> は 42、<code>0D 0A</code> は終端の CR LF です。応答の <code>frames[0].data</code> が <code>4F4B2034320D0A</code> なら、製品から届いたのは <code>OK 42</code> と CR LF です。ほかの要求や応答の形式は「03 仕様書」で確認できます。</p>
+<h3 id="section-14">ソースから単品サンプルを起動する</h3>
+<p>Visual Studio 2022 と .NET 8 SDK を用意し、EcuSimulator 直下の PowerShell で実行します。こちらは品番表示のない単品版です。別の PowerShell で同じフォルダーから <code>.\samples\FirstRun\Client.ps1</code> を実行します。</p>
+<pre><code class="language-powershell">dotnet run --project src/Ecu.Simulator -c Release -- --virtual-only --table &quot;$PWD\samples\Products\Starter\Starter.xlsx&quot;
+</code></pre>
+</article>
+<article id='Product'><h1 id="section">製品定義の実習 ｜ ロック中は明るさを変えられない製品を作る</h1>
+<p>「設定をロックした後でも、今の明るさは読みたい」。こんな仕様を検査アプリの開発中に試すには、ダミー製品に何を覚えさせればよいでしょうか。</p>
+<p>明るさが 42 % のとき、同じ <code>SET=75</code> を受け取っても、通常なら 75 % に変更し、ロック中なら 42 % を保ちます。そこで製品に <strong>今の明るさ</strong> と <strong>今は書き込めるか</strong> の二つを覚えさせます。</p>
 <table>
 <thead>
 <tr>
-<th>シート</th>
-<th>注目する値</th>
-<th>意味</th>
+<th>製品が覚えること</th>
+<th>この例での名前</th>
+<th>いつ変わるか</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>ホスト通信</td>
-<td>SetLevel、42、Text、2000</td>
-<td>Excel 対応ホストが使う入力値、受信形式、待ち時間</td>
+<td>明るさ（変数）</td>
+<td>Level</td>
+<td>設定を受け付けると変わる</td>
 </tr>
 <tr>
-<td>UART設定</td>
-<td>UART1、UTF-8、0D 0A</td>
-<td>本文と終端の区切り</td>
-</tr>
-<tr>
-<td>UART通信</td>
-<td><code>text:SET={value}</code>、SetLevel、Level、Input</td>
-<td>数値を取り出し、イベントに対応付ける</td>
-</tr>
-<tr>
-<td>状態遷移</td>
-<td>Active、SetLevel、0～100、Reply</td>
-<td>受け付ける状態と範囲</td>
-</tr>
-<tr>
-<td>内部変数</td>
-<td>Level、UInt8、初期値 10、RAM</td>
-<td>可変の値を保持する</td>
+<td>書込みの可否（状態）</td>
+<td>Active または Locked</td>
+<td>LOCK で Locked に、UNLOCK で Active に変わる</td>
 </tr>
 </tbody>
 </table>
-<p><strong>変更練習</strong>　コピーの「内部変数」C7 を 15 に変えて保存する。本体の「定義を開く」→「品番・動作…」→「シリーズを開く」からコピーを選び、CAM-01 を初期化する。Postman の 04 だけを送ると LEVEL=15。02-Try.cmd は元の初期値 10 を確認するため、変更練習後は 01-Start.cmd で元のサンプルを起動し直す。Client.ps1 の送信値は固定で、ホスト通信シートを変更しても変化しない。</p>
-<h2 id="section-1">応答がない場合</h2>
+<p><strong>今の状態と受け取った要求を組み合わせて、次の状態と返事を決める仕組み</strong>がステートマシンです。ロックしたまま値を読むように、状態が変わらない動きも表の 1 行になります。</p>
+<div class="steps"><a href="#lesson-files">ファイルの準備</a><a href="#lesson-rules">Excel に入力</a><a href="#lesson-run">動作確認</a><a href="#lesson-trace">応答の調べ方</a><a href="#lesson-next">自社製品と API</a></div>
+<h2 id="section-1">1　まず、期待する返事を決める</h2>
+<p>次の表を左から読みます。起動時は Active、明るさは 10 % です。途中で初期化せず、上から順に試します。</p>
+<table>
+<thead>
+<tr>
+<th>送る文字</th>
+<th>期待する返事</th>
+<th>送った後の状態</th>
+<th>Level</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SET=42</code></td>
+<td><code>OK 42</code></td>
+<td>Active</td>
+<td>42</td>
+</tr>
+<tr>
+<td><code>LOCK</code></td>
+<td><code>Locked</code></td>
+<td>Locked</td>
+<td>42</td>
+</tr>
+<tr>
+<td><code>SET=75</code></td>
+<td><code>ERR</code></td>
+<td>Locked</td>
+<td>42</td>
+</tr>
+<tr>
+<td><code>GET?</code></td>
+<td><code>LEVEL=42</code></td>
+<td>Locked</td>
+<td>42</td>
+</tr>
+<tr>
+<td><code>UNLOCK</code></td>
+<td><code>Active</code></td>
+<td>Active</td>
+<td>42</td>
+</tr>
+<tr>
+<td><code>SET=75</code></td>
+<td><code>OK 75</code></td>
+<td>Active</td>
+<td>75</td>
+</tr>
+<tr>
+<td><code>GET?</code></td>
+<td><code>LEVEL=75</code></td>
+<td>Active</td>
+<td>75</td>
+</tr>
+</tbody>
+</table>
+<p>ポイントは 3 行目と 4 行目です。拒否の返事が出た後に読み返すことで、書込みを本当に防げたか確認できます。</p>
+<h2 id="section-2"><a id="lesson-files"></a>2　手元に作業用のファイルを用意する</h2>
+<p>Windows x64 版 ZIP を展開します。入門書と同じ通信を使いますが、今回は <strong>1 製品分だけの単品ブック</strong>で練習します。品番ごとの差分は後から考えます。</p>
 <ul>
-<li>接続できない場合は本体の仮想通信表示と 51000 の重複を確認。複数のシミュレーターを同じ待受で使わない。</li>
-<li>pending が true なら終端や長さを確認する。HTTP では同じ要求内で 1 フレームを完結させる。</li>
-<li>ERR は仮想製品が返した拒否。Active、値の範囲、読み込んだ品番を確認する。</li>
-<li>別の製品に切り替える前にホストの送信を止める。Excel は保存して閉じてから再読込する。</li>
+<li><strong>自分で作る場合</strong>　展開先の <code>Runtime/Products/Starter/Starter.xlsx</code> を作業フォルダーにコピーし、<code>MyLock.xlsx</code> として Excel で開きます。元のままでも明るさの設定と読出しができます。</li>
+<li><strong>先に動かしたい場合</strong>　完成例 <code>LockLesson.xlsx</code> を使い、手順 4 へ進みます。緑色の行が今回の追加分です。既に公開済みの v21.0.0 ZIP を使う場合は、別途入手した完成例を任意の作業フォルダーに置いてください。手入力だけでも同じ動作になります。</li>
 </ul>
-<h2 id="section-2">ソースから実行する場合</h2>
-<p>VS2022 と .NET 8 SDK を使用。EcuSimulator 直下で次を実行すると単品版で同じ基本通信を試せる。品番表示はない。別端末で samples/FirstRun/Client.ps1 を実行する。</p>
-<pre><code class="language-powershell">dotnet run --project src/Ecu.Simulator -c Release -- --virtual-only --table &quot;$PWD\samples\Products\Starter\Starter.xlsx&quot;
+<p>ソース一式では、両ブックは <code>samples/Products/Starter</code> にあります。</p>
+<h3 id="section-3">どのシートを使うのか</h3>
+<p><code>SET=42</code> が届いたとき、製品は次の順で考えます。</p>
+<table>
+<thead>
+<tr>
+<th>製品が判断すること</th>
+<th>見るシート</th>
+<th>既存の例</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>どこまでが 1 件の要求か</td>
+<td>UART設定</td>
+<td>UART1 は末尾の改行 CR LF で区切る</td>
+</tr>
+<tr>
+<td>何を頼まれたか</td>
+<td>UART通信</td>
+<td><code>SET=42</code> を「明るさ設定」という出来事（イベント名 SetLevel）に読み替える</td>
+</tr>
+<tr>
+<td>今それをしてよいか</td>
+<td>状態遷移</td>
+<td>Active なら書込みを受け付ける</td>
+</tr>
+<tr>
+<td>何を覚えるか</td>
+<td>内部変数</td>
+<td>Level の初期値は 10、範囲は 0～100</td>
+</tr>
+<tr>
+<td>どう答えるか</td>
+<td>UART通信</td>
+<td>正常なら <code>OK 42</code>、拒否なら <code>ERR</code></td>
+</tr>
+</tbody>
+</table>
+<p>「ホスト通信」は検査側が送る要求の一覧です。今回の操作では、検査役から文字を直接送るため編集しません。</p>
+<h2 id="excel"><a id="lesson-rules"></a>3　Excel で二つの表に行を足す</h2>
+<p>シート名、6 行目の見出し、既存の 7～10 行目は残します。以下の表の「行」は Excel 左端の行番号です。<strong>表の「—」はセルを空欄のままにする印</strong>です。数式は使わず、大文字と小文字を区別して入力します。</p>
+<h3 id="uart">3-1　「UART通信」で命令と返事に名前を付ける</h3>
+<p>11～12 行目を追加します。2 行とも D 列（対象変数）と F 列（定数）は空欄です。</p>
+<table>
+<thead>
+<tr>
+<th>行</th>
+<th>A チャンネル</th>
+<th>B 要求</th>
+<th>C イベント</th>
+<th>E 操作</th>
+<th>G 正常応答</th>
+<th>H 拒否応答</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>11</td>
+<td>UART1</td>
+<td><code>text:LOCK</code></td>
+<td>Lock</td>
+<td>Keep</td>
+<td><code>text:{state}</code></td>
+<td><code>text:ERR</code></td>
+</tr>
+<tr>
+<td>12</td>
+<td>UART1</td>
+<td><code>text:UNLOCK</code></td>
+<td>Unlock</td>
+<td>Keep</td>
+<td><code>text:{state}</code></td>
+<td><code>text:ERR</code></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><code>LOCK</code> は検査側が送る文字です。<code>text:</code> は Excel で「文字列として扱う」と指定する印です。改行は「UART設定」で付くため、セルに書きません。</li>
+<li><code>Lock</code> は製品内部で使うイベント名です。この名前で次の表とつながります。</li>
+<li><code>Keep</code> は明るさを変更しない指定です。<code>{state}</code> は処理後の状態名に置き換わるので、ロック後の返事は <code>Locked</code> です。</li>
+</ul>
+<h3 id="section-4">3-2　「状態遷移」で命令を受けた後の動きを決める</h3>
+<p>B4 の初期状態は <code>Active</code> のままにします。新しい状態 <code>Locked</code> は、次状態と現在状態に同じ名前を書くことで使えます。単品のこの例では別の状態一覧を作る必要はありません。</p>
+<table>
+<thead>
+<tr>
+<th>行</th>
+<th>A 現在状態</th>
+<th>B イベント</th>
+<th>C 下限</th>
+<th>D 上限</th>
+<th>E 次状態</th>
+<th>F 値の更新</th>
+<th>G 出力</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>11</td>
+<td>Active</td>
+<td>Lock</td>
+<td>—</td>
+<td>—</td>
+<td>Locked</td>
+<td>Keep</td>
+<td>Reply</td>
+</tr>
+<tr>
+<td>12</td>
+<td>Locked</td>
+<td>Unlock</td>
+<td>—</td>
+<td>—</td>
+<td>Active</td>
+<td>Keep</td>
+<td>Reply</td>
+</tr>
+<tr>
+<td>13</td>
+<td>Locked</td>
+<td>SetLevel</td>
+<td>0</td>
+<td>100</td>
+<td>Locked</td>
+<td>Keep</td>
+<td>Reject</td>
+</tr>
+<tr>
+<td>14</td>
+<td>Locked</td>
+<td>GetLevel</td>
+<td>—</td>
+<td>—</td>
+<td>Locked</td>
+<td>Keep</td>
+<td>Reply</td>
+</tr>
+<tr>
+<td>15</td>
+<td>Locked</td>
+<td>ReadId</td>
+<td>—</td>
+<td>—</td>
+<td>Locked</td>
+<td>Keep</td>
+<td>Reply</td>
+</tr>
+<tr>
+<td>16</td>
+<td>Locked</td>
+<td>BinarySet</td>
+<td>0</td>
+<td>100</td>
+<td>Locked</td>
+<td>Keep</td>
+<td>Reject</td>
+</tr>
+<tr>
+<td>17</td>
+<td>Locked</td>
+<td>Lock</td>
+<td>—</td>
+<td>—</td>
+<td>Locked</td>
+<td>Keep</td>
+<td>Reply</td>
+</tr>
+<tr>
+<td>18</td>
+<td>Active</td>
+<td>Unlock</td>
+<td>—</td>
+<td>—</td>
+<td>Active</td>
+<td>Keep</td>
+<td>Reply</td>
+</tr>
+</tbody>
+</table>
+<p>11～12 行目でロックと解除、13～14 行目で書込み拒否と読出し許可を決めます。15～16 行目は元の型式読出しとバイナリ書込みにも方針を決めたものです。17～18 行目では同じ操作を繰り返しても今の状態を返します。H 列の説明は任意です。</p>
+<blockquote>
+<p><strong>明るさを書き込むのに、なぜ F 列が Keep なのか</strong><br>
+「状態遷移」の D4 と F 列が扱う数値と、「内部変数」の Level は別々です。Level の更新方法は「UART通信」7 行目の D 列 <code>Level</code> と E 列 <code>Input</code> で決まります。要求を受け付けたときだけ、受信した数値を書き込みます。</p>
+</blockquote>
+<p>入力後に保存し、Excel を閉じます。</p>
+<h2 id="section-5"><a id="lesson-run"></a>4　作った製品に要求を送ってみる</h2>
+<ol>
+<li>他の検査ホストの送信を止めます。展開先の <code>01-Start.cmd</code> で起動します。既に起動中ならそのまま使います。</li>
+<li>「定義を開く」→「Excel を開く…」で作業用ブックか完成例を選びます。上部のファイル名が切り替わり、Active と Level 10 が表示されることを確認します。読込失敗時は前の製品が残ります。</li>
+<li>「状態遷移図」を開き、Active と Locked がつながっていることを確認します。「内部変数」では Level を見ます。</li>
+<li>ZIP の展開先で、<code>01-Start.cmd</code> があるフォルダーを PowerShell で開きます。下のコマンドを <strong>1 行ずつ</strong> 実行し、手順 1 の表と比べます。付属の検査役が改行を付けて送ります。</li>
+</ol>
+<pre><code class="language-powershell">.\UartHost\UartHost.exe --text &quot;SET=42&quot;
+.\UartHost\UartHost.exe --text &quot;LOCK&quot;
+.\UartHost\UartHost.exe --text &quot;SET=75&quot;
+.\UartHost\UartHost.exe --text &quot;GET?&quot;
+.\UartHost\UartHost.exe --text &quot;UNLOCK&quot;
+.\UartHost\UartHost.exe --text &quot;SET=75&quot;
+.\UartHost\UartHost.exe --text &quot;GET?&quot;
 </code></pre>
+<p>各回の最終行が返事です。検査役が毎回終了しても、製品側が起動している間は状態を覚えています。もう一度試すときは「初期化」、Excel を変更したときは保存して「再読込」を使います。<code>02-Try.cmd</code> は途中で製品を初期化するので、この実習中は実行しません。</p>
+<h2 id="section-6"><a id="lesson-trace"></a>5　返事だけを変えて、仕組みを確かめる</h2>
+<p>ロック中の書込みに <code>ERR</code> が返る理由を逆にたどります。</p>
+<ol>
+<li>「UART通信」B7 の <code>text:SET={value}</code> が <code>SET=75</code> に一致します。C7 は SetLevel です。</li>
+<li>「状態遷移」で現在状態 Locked と SetLevel が並ぶのは 13 行目です。75 は範囲内ですが、G13 は Reject です。E13 は Locked なのでロックを維持します。</li>
+<li>「UART通信」7 行目の H7 が選ばれ、<code>text:ERR</code> から <code>ERR</code> が返ります。Level は更新されません。</li>
+</ol>
+<p>作業用コピーで <strong>H7 だけを <code>text:NG</code> に変更</strong>し、保存して再読込します。<code>LOCK</code> → <code>SET=75</code> → <code>GET?</code> を試すと <code>Locked</code> → <code>NG</code> → <code>LEVEL=10</code> になります。再読込で初期値に戻ったので、今度は 10 です。H7 はこの要求を拒否する全条件で共通です。</p>
+<table>
+<thead>
+<tr>
+<th>「状態遷移」G 列</th>
+<th>返事を決める場所</th>
+<th>使いどころ</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Reply</td>
+<td>UART通信の G 列</td>
+<td>受け付けた結果を返す</td>
+</tr>
+<tr>
+<td>Reject</td>
+<td>UART通信の H 列。空なら返事なし</td>
+<td>要求を拒否する</td>
+</tr>
+<tr>
+<td>Silent</td>
+<td>返事なし</td>
+<td>検査側のタイムアウト処理を試す</td>
+</tr>
+</tbody>
+</table>
+<p>拒否や無応答でも、次状態は E 列で決まります。状態を維持したいときは現在状態と同じ名前を書きます。応答が想定と違うときは「通信」→「UART モニター」で受信内容を見て、読込中のファイル名、現在状態、イベント名、出力の順に確かめます。</p>
+<h2 id="section-7"><a id="lesson-next"></a>6　自社製品に置き換えるときの順番</h2>
+<ol>
+<li>製品仕様から、読み出すだけの要求を一つ選びます。送信例、返事の例、終端の有無を書き出します。「UART設定」で区切り方を合わせ、「UART通信」と「状態遷移」に同じイベント名を入れます。</li>
+<li>「内部変数」に覚えてほしい値を一つ作ります。書込み後の読出しで同じ値が返ることを確かめます。</li>
+<li>同じ要求への反応が変わる条件を探します。電源が入っているか、起動中か、ロック中かなど、必要な状態だけを加えます。各状態で受け付ける要求と拒否する要求を決めます。</li>
+<li>動きが確かめられたら、付属の検査役を自社のアプリに替えます。既存の検査手順から、まず同じ要求を 1 回だけ送って返事を比べます。</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>次に知りたいこと</th>
+<th>参照先</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>電圧で Off、Standby、Active を切り替える</td>
+<td><code>Runtime/Products/UartDemo/EcuModel.xlsx</code> の「電圧ポート」「電圧遷移」</td>
+</tr>
+<tr>
+<td>起動待ち時間を作る</td>
+<td><code>Runtime/Products/TimerDemo/Timed.xlsx</code></td>
+</tr>
+<tr>
+<td>仮想 CAN で要求に応答する</td>
+<td><code>Runtime/Products/CanDemo/Can.xlsx</code> の「CAN通信」と「状態遷移」</td>
+</tr>
+<tr>
+<td>階層や複数の状態を使う</td>
+<td><code>Runtime/Products/MultiDemo/Multi.xlsx</code> と「02 設計書」のイベント処理</td>
+</tr>
+<tr>
+<td>検査アプリから送受信する</td>
+<td><a href="#Specification">03 仕様書</a> の接続先、HTTP 一覧、送受信形式と入門書の Postman 例</td>
+</tr>
+</tbody>
+</table>
+<p>API で調べる場合は、まず <code>GET /uart/examples</code> で読み込んだ製品の要求例を見ます。<code>POST /exchange</code> で要求を送り、返事の <code>frames</code> を確認します。開発中は <code>GET /machines</code> で状態、<code>GET /variables</code> で変数を照合できます。これらは既定の <code>http://127.0.0.1:51000/api/v1</code> に続けるパスです。</p>
 </article>
 <article id='Design'><h1 id="section">02　設計書 ｜ 通信経路と製品動作を分ける</h1>
 <h2 id="section-1">役割とデータの流れ</h2>

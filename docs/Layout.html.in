@@ -9,6 +9,17 @@ main{max-width:1000px;margin:auto;padding:18px}article{background:white;border:1
 h1{font-size:1.8rem;line-height:1.4;margin:0 0 1em}h2{color:var(--accent);font-size:1.32rem;margin:1.7em 0 .5em;border-bottom:1px solid #d4dfe8}h3{font-size:1.1em}td,th{border:1px solid #cfdae3;padding:8px 12px;text-align:left;vertical-align:top}th{background:var(--light)}tr:nth-child(even){background:#f8fafc}table{border-collapse:collapse;width:100%;font-size:.94rem}p,li,td,th{overflow-wrap:anywhere}li{margin:.4em 0}code{font: .92em/1.6 Consolas,monospace;background:#edf2f6;padding:.13em .28em;border-radius:3px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#142f43;color:#eff8ff;padding:16px;border-radius:6px}pre code{background:none;padding:0}blockquote{margin:1em 0;padding:2px 18px;background:var(--light);border-left:4px solid var(--accent)}
 @media(max-width:660px){body{font-size:14px}nav b{width:100%}nav a,button{font-size:13px;padding:4px 8px}table{display:block;overflow:auto}td{min-width:105px}main{padding:8px}}
 @media print{body{background:white;font-size:10pt}nav{display:none}main,article{padding:0;border:0}article+article{break-before:page}h1,h2,h3{break-after:avoid}pre,tr,blockquote{break-inside:avoid}pre{background:white;color:black;border:1px solid #aaa}}
+.bench{display:grid;grid-template-columns:1fr 1.1fr 1fr;align-items:stretch;gap:12px;margin:1.5em 0;text-align:center;break-inside:avoid}
+.bench>div{align-content:center;background:#eef4fa;border:1px solid #bfd2e1;border-radius:8px;padding:12px 6px}
+.bench strong{font-size:1.12em}.bench>div:last-child{background:var(--light);color:#00584d;border-color:#99cfc4}
+.bench .exchange{background:white;border:0;font-size:.95em;line-height:2.1}
+
+.steps{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:.95em}.steps a{color:var(--accent);text-underline-offset:4px}
+#Start a[id],#Product a[id]{display:inline-block;scroll-margin-top:145px}
+@media(max-width:760px){.bench{grid-template-columns:1fr 1fr;gap:6px}.bench .exchange{grid-column:1/-1;grid-row:2}.bench>div{font-size:.92em;overflow-wrap:anywhere}}
+@media print{.steps{display:none}}
+@media screen{article{overflow-wrap:anywhere}#Product table{display:block;overflow-x:auto}#Product td,#Product th{min-width:5em}#Product table code{white-space:nowrap}article{scroll-margin-top:152px}}
+@media print{#Product table{font-size:8.5pt}#Product td,#Product th{padding:4px}}
 </style>
-<nav><b>EcuSimulator　/　仮想 ECU</b><a href="#Start">01 入門書</a><a href="#Design">02 設計書</a><a href="#Specification">03 仕様書</a><button onclick="window.print()">印刷</button></nav>
+<nav><b>EcuSimulator　/　仮想 ECU</b><a href="#Start">01 入門書</a><a href="#Product">製品定義の実習</a><a href="#Design">02 設計書</a><a href="#Specification">03 仕様書</a><button onclick="window.print()">印刷</button></nav>
 <main>@@CONTENT@@</main></html>
