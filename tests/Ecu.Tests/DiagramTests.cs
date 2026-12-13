@@ -5,6 +5,17 @@ public class DiagramTests
 {
     static string Can=>Path.Combine(AppContext.BaseDirectory,"Products","CanDemo","Can.xlsx");
     static string Power=>Path.Combine(AppContext.BaseDirectory,"Power.xlsx");
+    [Fact] public void LocalDrawingKeepsFullTableAndOnlyAdjacentStates()
+    {
+        var graph=new StateDiagram(new Definition(new("S0",0),
+            Enumerable.Range(0,31).Select(n=>new Rule($"S{n}","Next",null,null,$"S{(n+1)%31}",Update.Keep,Output.Reply,n+7))));
+        var near=graph.Nearby(["S12"]);
+        Assert.Equal(new[]{"S11","S12","S13"},near.States);
+        Assert.Equal(2,near.Links.Count);
+        Assert.All(near.Links,l=>Assert.True(l.Start==1||l.End==1));
+        Assert.Equal(31,graph.Rules.Length);
+        Assert.Equal(31,graph.Links.Count);
+    }
     [Fact] public void GroupAndSeparateEdges()
     {
         var definition=new Definition(new("A",0),[

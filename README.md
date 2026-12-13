@@ -2,6 +2,16 @@
 
 製品 ECU の相手役を単独で実行します。SOME/IP ゲートウェイ、ホスト検査アプリ への依存はありません。このフォルダーを独立したワークスペースとして利用できます。
 
+## Ver.21 の画面操作
+
+画面上部に製品と現在状態、下部に操作結果を表示する。中央のタブを切り替えても確認できる。表示が省略された場合はマウスを重ねる。
+
+- **内部変数**　名前で検索し、必要な行の「監視」にチェックを入れる。検索欄を空にして「監視対象のみ」を選ぶと、選んだ変数をまとめて確認できる。監視対象は同じ定義の再読込や初期化では維持され、品番の切替や終了で解除される。
+- **電圧入力**　ポートがある製品で表示される。数値は Enter または「適用」で反映し、未反映の入力は Esc で取り消せる。エラーは該当行で確認する。スライダーは即時反映。「適用」を右クリックすると最小・最大を選べる。
+- **通信**　UART モニターと COM 通信を開ける。仮想 CAN と SOME/IP は必要な項目を展開する。
+- **状態遷移図**　6 状態以上では「現在状態の前後」から開始する。周囲はスクロールで確認できる。「全体表示」で全状態に戻る。
+- **定義変更**　Excel を原本として編集・保存する。「再読込」はファイルを読み直し、「初期化」は読込済みの定義で状態と値を戻す。どちらも実行前にホストの送信を止める。
+
 ## ソースから起動する
 
 Windows で Visual Studio 2022 と .NET 8 SDK を用意し、`EcuSimulator.sln` を開きます。起動プロジェクトは `Ecu.Simulator` です。コマンドラインではこのフォルダーで次を実行します。
@@ -37,7 +47,7 @@ dotnet run --project src/Ecu.Simulator -c Release -- --virtual-only
 1. StarterSeries.xlsx の「状態遷移」で 7 行目を確認する。Active で SetLevel を処理する行の E7 と F7 を両方クリアしても同じ動作になる。**次状態の空欄は現在の状態を維持、値の更新の空欄は Keep**。G 列の Reply / Reject / Silent は必須。内部変数の更新方法は別途「UART通信」の E 列で決まる。
 2. 「UART通信」の C7 は「状態遷移」のイベントから、D7 は「内部変数」から候補を選べる。チャンネルは「UART設定」で定義する。値を変えずに選択してもよい。「ホスト通信」の C 列には UART通信 のイベントを指定する。
 3. 「品番一覧」の A10 に好きな品番を入力し、B10 で「標準」を選ぶ。必要なら C10 に製品名を記入。保存して Excel を閉じる。
-4. Start-Virtual.cmd を起動し、「品番・動作…」→「シリーズを開く」で保存したファイルを選ぶ。追加品番を選択して「この品番で初期化」。再編集時は再読込する。切替前に検査ホストからの送信を停止する。
+4. Start-Virtual.cmd を起動し、「定義を開く」→「品番・動作…」→「シリーズを開く」で保存したファイルを選ぶ。追加品番を選択して「この品番で初期化」。再編集時は再読込する。切替前に検査ホストからの送信を停止する。
 
 ### どのシートから入力するか
 
@@ -52,7 +62,7 @@ dotnet run --project src/Ecu.Simulator -c Release -- --virtual-only
 - プルダウンは元の列を直接参照する。重複するイベントや空行も候補に含まれる。候補があっても状態や引数の組合せ、型の適合は読込時に確認する。名前を変えた場合は参照先も更新する。
 - 状態構成を使わない場合、状態遷移の現在状態を候補にし、新しい次状態も直接入力できる。親状態で次状態を省略した場合は現在の子状態を維持する。アクションの @Entry、@Exit、Emit の宛先マシンなども直接入力できる。
 - 通信・遷移の必須項目の不足、変数名の重複、候補にない一部の参照先を赤で示す。入力支援の対象は原則 7～1006 行目。既存の入力規則は優先し、保護・テーブル形式のシートへの追加は省略する。入力値には固定値を使い、貼り付けは値のみ。行順に意味があるアクション、データ構造、タイマーなどを並べ替えない。
-- 新規作成は「品番・動作…」→「単品から作成」で単品の XLSX を選び、新しい名前で保存。補助規則を付けたシリーズ原本ができる。元の単品には書き込まない。既存のブックを開いただけで規則が追加されることはない。
+- 新規作成は「定義を開く」→「品番・動作…」→「単品から作成」で単品の XLSX を選び、新しい名前で保存。補助規則を付けたシリーズ原本ができる。元の単品には書き込まない。既存のブックを開いただけで規則が追加されることはない。
 - シリーズ原本の形式は先頭 4 シートを持つ縦型に統一した。横型の読込・変換は廃止。単品で使う場合はそのまま開ける。「単品 Excel に保存」で選択品番の設定を反映し、管理用 4 シートを外して検査ホストに渡せる。ホスト用の要求や期待値は自動変更しない。
 
 ### 品番と動作の差分
@@ -80,7 +90,7 @@ dotnet run --project src/Ecu.Simulator -c Release -- --virtual-only
 | 個別起動 | Offset の初期値 | 12 |
 
 3. 品番一覧で CAM-03 の B 列を「個別起動」に変更。保存して Excel を閉じる。
-4. Start-Virtual.cmd で起動し、「品番・動作…」→「シリーズを開く」でコピーを指定。CAM-02 は 500 ms、CAM-03 は 900 ms と表示されることを確認し、ホストの送信を止めてから「この品番で初期化」を押す。再編集後は「再読込」を使う。
+4. Start-Virtual.cmd で起動し、「定義を開く」→「品番・動作…」→「シリーズを開く」でコピーを指定。CAM-02 は 500 ms、CAM-03 は 900 ms と表示されることを確認し、ホストの送信を止めてから「この品番で初期化」を押す。再編集後は「再読込」を使う。
 
 ### 入力と検証のルール
 
@@ -94,10 +104,10 @@ dotnet run --project src/Ecu.Simulator -c Release -- --virtual-only
 ### 最初の確認（Excel の編集不要）
 
 1. ZIP をすべて展開し、Start-Virtual.cmd を起動する。他のシミュレーターとホストは終了しておく。
-2. 「品番・動作…」→「通知の練習用」で新しいファイル名（例 StreamSeries.xlsx）を指定する。「練習用を作成」は時間制御用なので区別する。
+2. 「定義を開く」→「品番・動作…」→「通知の練習用」で新しいファイル名（例 StreamSeries.xlsx）を指定する。「練習用を作成」は時間制御用なので区別する。
 3. CAM-02 を選び、右側で「あり → なし」「text:PONG → text:ACK」を確認。「この品番で初期化」を押す。CAM-03 も同じ動作を共有する。
 4. 同梱の Run-VariantHost.cmd を実行する。仮想 UART を通じて起動・応答・通知を確認し、約 4 秒で Variant demo completed. と表示される。実行中は他のクライアントから操作しない。
-5. 「品番・動作…」から CAM-01 に切り替え、今度は Run-StreamHost.cmd を実行する。Stream demo completed. が出れば標準動作も確認できた。
+5. 「定義を開く」→「品番・動作…」から CAM-01 に切り替え、今度は Run-StreamHost.cmd を実行する。Stream demo completed. が出れば標準動作も確認できた。
 
 | 項目 | CAM-01 | CAM-02、CAM-03 |
 |---|---|---|
@@ -145,11 +155,11 @@ Start-SharedDemo.cmd → Run-SharedHost481.cmd の順で実行します。[操�
 
 ## 12　状態遷移の編集と仮想 CAN
 
-Start-CanDemo.cmd → Run-CanHost481.cmd でロックと解除を試せます。「入力支援」→「状態遷移の編集…」で絞り込み、追加、複製、削除、別名保存ができます。[操作と通信仕様](samples/Products/CanDemo/Guide.html) に REST、Postman、.NET Framework 4.8.1 の例をまとめました。
+Start-CanDemo.cmd → Run-CanHost481.cmd でロックと解除を試せます。「その他」→「入力支援（単品・ひな形）…」→「状態遷移の編集…」で絞り込み、追加、複製、削除、別名保存ができます。[操作と通信仕様](samples/Products/CanDemo/Guide.html) に REST、Postman、.NET Framework 4.8.1 の例をまとめました。
 
 ## 11　変数と UART コマンドの追加
 
-「入力支援」→「変数とコマンドを追加…」から、新規 UInt8／Bool 変数と読出し・書込みを別名保存できます。[操作例](samples/Products/Starter/Guide.html) に沿って、同じ Excel をホストと ECU に指定します。
+「その他」→「入力支援（単品・ひな形）…」→「変数とコマンドを追加…」から、新規 UInt8／Bool 変数と読出し・書込みを別名保存できます。[操作例](samples/Products/Starter/Guide.html) に沿って、同じ Excel をホストと ECU に指定します。
 
 ## 10　製品定義の入力支援
 
@@ -205,7 +215,7 @@ dotnet run --project tests/UartHost -c Release
 
 ## 仮想通信 04
 
-配布版は Start-Virtual.cmd → 「仮想通信を開く」で机上試験を開始します。ホスト専用 DLL は不要です。配布版は [操作と API 仕様](Virtual/Guide.html)、ソース版は [設計と試験手順](samples/Virtual/Guide.html) を参照します。
+配布版は Start-Virtual.cmd → 「通信」→「仮想通信を開く」で机上試験を開始します。ホスト専用 DLL は不要です。配布版は [操作と API 仕様](Virtual/Guide.html)、ソース版は [設計と試験手順](samples/Virtual/Guide.html) を参照します。
 
 ~~~powershell
 dotnet run --project src/Ecu.Simulator -c Release -- --virtual-only
@@ -217,7 +227,7 @@ dotnet run --project tests/VirtualHost -c Release -- 51000
 
 ## UART 通信
 
-「COM 通信…」でテキスト、バイナリ、混在を選択します。未接続で「要求 HEX を作成」→「模擬受信」を試せます。配布版は [UART 操作ガイド](Uart/Guide.html)、ソース版は [設定と通信例](samples/Uart/Guide.html) を参照してください。製品別 JSON がフレームとコマンド、Excel が ECU 状態遷移を担当します。COM 接続は GUI 専用で、自動では開始しません。
+「通信」→「COM 通信…」でテキスト、バイナリ、混在を選択します。未接続で「要求 HEX を作成」→「模擬受信」を試せます。配布版は [UART 操作ガイド](Uart/Guide.html)、ソース版は [設定と通信例](samples/Uart/Guide.html) を参照してください。製品別 JSON がフレームとコマンド、Excel が ECU 状態遷移を担当します。COM 接続は GUI 専用で、自動では開始しません。
 
 .NET 8 の初回ビルドでは NuGet から System.IO.Ports 8.0.0 などを復元します。通常のテストには COM ポートは不要です。任意の接続試験では、専用の仮想 COM ペアを用意し、次の COM10 と COM11 をその番号に置き換えます。試験用データを送るため実機のポートを指定しないでください。
 
@@ -227,12 +237,12 @@ dotnet run --project tests/Ecu.UiSmoke -c Release -- main.png uart.png --virtual
 
 ## 仮想電圧入力
 
-「電圧サンプル」で Power.xlsx を読み込みます。BATT を 12.5 V にすると Standby、ACC を 12 V にすると Active、BATT を 0 V にすると Off です。ゲートウェイは不要です。ポートと遷移条件を編集するには Power.xlsx をコピーして「Excel を開く」で読み直してください。詳細は Guide.html の IGN 追加例を参照します。電圧はすべて仮想値です。
+「定義を開く」→「サンプルを読み込む」→「電圧サンプル」で Power.xlsx を読み込みます。BATT を 12.5 V にすると Standby、ACC を 12 V にすると Active、BATT を 0 V にすると Off です。ゲートウェイは不要です。ポートと遷移条件を編集するには Power.xlsx をコピーして「定義を開く」→「Excel を開く…」で読み直してください。詳細は Guide.html の IGN 追加例を参照します。電圧はすべて仮想値です。
 
 ## 使い方
 
 1. Windows x64 の配布版で Ecu.Simulator.exe を起動します。127.0.0.1 の UDP 36102 で待ち受けます。送信元は UDP 36101 に固定しています。
-2. 「Excel を開く」で Level.xlsx を選びます。模擬 CAN 入力だけでも状態遷移を確認できます。例として 90 を書いて Hold、0 を書いて Ready に戻ります。
+2. 「定義を開く」→「Excel を開く…」で Level.xlsx を選びます。模擬 CAN 入力だけでも状態遷移を確認できます。例として 90 を書いて Hold、0 を書いて Ready に戻ります。
 3. 外部の通信相手が必要な場合は、別配布のゲートウェイの Start-Loopback.cmd を起動します。通信開始、読み書き、停止はホスト側から行います。ECU 側で通常応答・無応答・エラーを選択できます。
 
 Service ID 1234、Version 1、ReadLevel 0001、SetLevel 0002、Heartbeat 0003 の専用サンプルです。実 CAN バスへの送信はありません。Excel の詳細は配布版 Guide.html または samples/StateMachine/Guide.html にあります。
@@ -244,6 +254,7 @@ Visual Studio 2022 で EcuSimulator.sln を開き、Ecu.Simulator をスター�
 ~~~powershell
 dotnet build EcuSimulator.sln -c Release
 dotnet test EcuSimulator.sln -c Release --no-build
+dotnet run --project tests/Ecu.UiSmoke -c Release --no-build -- --layout out/Gui21
 dotnet run --project tests/Ecu.UiSmoke -c Release
 dotnet run --project src/Ecu.Simulator -c Release
 ./Publish.ps1

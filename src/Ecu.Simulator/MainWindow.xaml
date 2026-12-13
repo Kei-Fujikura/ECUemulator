@@ -1,126 +1,155 @@
 <Window x:Class="Ecu.Simulator.MainWindow"
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- Title="ECU シミュレーター" Width="970" Height="770" MinWidth="920" MinHeight="430"
- FontFamily="Yu Gothic UI" FontSize="16" Background="#F1F5FA" Foreground="#132E49"
+ Title="ECU シミュレーター" Width="970" Height="700" MinWidth="720" MinHeight="430"
+ FontFamily="Yu Gothic UI" FontSize="15" Background="#F0F4F8" Foreground="#16354C"
  WindowStartupLocation="CenterScreen">
  <Window.Resources>
   <Style TargetType="Button">
-   <Setter Property="Padding" Value="4,8"/>
-   <Setter Property="Margin" Value="0,0,6,0"/>
-   <Setter Property="Background" Value="#E5F0FB"/>
-   <Setter Property="BorderBrush" Value="#BCCFE2"/>
+   <Setter Property="Padding" Value="12,6"/><Setter Property="Margin" Value="0,0,6,0"/>
+   <Setter Property="Background" Value="White"/><Setter Property="BorderBrush" Value="#B5C9D7"/>
    <Setter Property="Cursor" Value="Hand"/>
   </Style>
-  <Style TargetType="Border" x:Key="Panel">
-   <Setter Property="Background" Value="White"/>
-   <Setter Property="Padding" Value="18,14"/>
-   <Setter Property="Margin" Value="0,0,0,12"/>
-   <Setter Property="CornerRadius" Value="8"/>
+  <Style TargetType="TabItem">
+   <Setter Property="Padding" Value="18,6"/>
+  </Style>
+  <Style TargetType="TextBlock" x:Key="Summary">
+   <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+   <Setter Property="ToolTip" Value="{Binding Text,RelativeSource={RelativeSource Self}}"/>
+  </Style>
+  <Style TargetType="TextBlock" x:Key="Cell">
+   <Setter Property="VerticalAlignment" Value="Center"/><Setter Property="Padding" Value="8,0"/>
+   <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+   <Setter Property="ToolTip" Value="{Binding Text,RelativeSource={RelativeSource Self}}"/>
   </Style>
  </Window.Resources>
- <ScrollViewer Background="#F1F5FA" VerticalScrollBarVisibility="Auto">
- <StackPanel Margin="20,12">
-  <DockPanel Margin="0,0,0,12">
-   <Button DockPanel.Dock="Right" x:Name="AssistButton" Content="入力支援" Click="Assist" Padding="9,4" Margin="8,0,0,0" Background="#086A60" Foreground="White"/>
-   <Button DockPanel.Dock="Right" Content="仮想通信を開く" Click="OpenConsole" Padding="9,4" Margin="12,0,0,0"/>
-   <Button DockPanel.Dock="Right" x:Name="TraceButton" Content="UART モニター" Click="OpenTrace" Padding="9,4" Margin="12,0,0,0"/>
-   <TextBlock x:Name="ServerInfo" Text="仮想通信 起動中…" FontSize="14" MaxWidth="230" TextTrimming="CharacterEllipsis" DockPanel.Dock="Right" VerticalAlignment="Center" Foreground="#315D79"/>
-   <TextBlock Text="ECU シミュレーター" FontSize="25" FontWeight="Bold"/>
+ <Grid x:Name="Dashboard" Margin="16,12">
+  <Grid.RowDefinitions>
+   <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
+  </Grid.RowDefinitions>
+  <DockPanel x:Name="Toolbar" Margin="0,0,0,10">
+   <Menu Background="Transparent" VerticalAlignment="Center" Margin="0,0,6,0">
+    <MenuItem Header="定義を開く ▾" Padding="14,7" Background="#086A60" Foreground="White">
+     <MenuItem Header="Excel を開く…" Click="LoadTable" Foreground="#16354C"/>
+     <MenuItem x:Name="VariantsButton" Header="品番・動作…" Click="Variants" Foreground="#16354C"/>
+     <Separator/>
+     <MenuItem Header="サンプルを読み込む" Foreground="#16354C">
+      <MenuItem x:Name="PowerButton" Header="電圧サンプル" Click="PowerSample"/>
+      <MenuItem x:Name="ProductButton" Header="UART 製品例" Click="UartProduct"/>
+      <MenuItem x:Name="TimerButton" Header="時間制御例" Click="TimedProduct"/>
+      <MenuItem Header="通知例" Click="StreamProduct"/>
+      <MenuItem x:Name="PacketButton" Header="一括通信例" Click="PacketProduct"/>
+     </MenuItem>
+    </MenuItem>
+   </Menu>
+   <Button x:Name="ReloadButton" Content="再読込" Click="Reload" IsEnabled="False" ToolTip="現在の Excel を再読込し、成功時に初期化します"/>
+   <Button x:Name="ResetButton" Content="初期化" Click="Restart" ToolTip="読込済みの定義で状態・電圧・変数を初期化します"/>
+   <Menu Background="Transparent" VerticalAlignment="Center">
+    <MenuItem Header="その他 ▾" Padding="10,7">
+     <MenuItem x:Name="AssistButton" Header="入力支援（単品・ひな形）…" Click="Assist"/>
+     <Separator/>
+     <MenuItem Header="標準動作に戻す" Click="ResetTable"/>
+    </MenuItem>
+   </Menu>
+   <TextBlock x:Name="ServerInfo" Text="仮想通信 起動中…" FontSize="14" Style="{StaticResource Summary}"
+     VerticalAlignment="Center" TextAlignment="Right" Margin="12,0,0,0" Foreground="#315D79"/>
   </DockPanel>
-  <DockPanel Margin="0,0,0,12">
-    <WrapPanel Orientation="Horizontal">
-      <Button x:Name="UartButton" Content="COM 通信…" Click="OpenUart" Background="#086A60" Foreground="White"/>
-      <Button x:Name="PacketButton" Content="一括通信例" Click="PacketProduct" Background="#086A60" Foreground="White"/>
-      <Button Content="通知例" Click="StreamProduct" Background="#086A60" Foreground="White"/>
-      <Button x:Name="TimerButton" Content="時間制御例" Click="TimedProduct" Background="#086A60" Foreground="White"/>
-      <Button x:Name="ProductButton" Content="UART 製品例" Click="UartProduct" Background="#086A60" Foreground="White"/>
-      <Button x:Name="PowerButton" Content="電圧サンプル" Click="PowerSample" Background="#155687" Foreground="White"/>
-      <Button x:Name="VariantsButton" Content="品番・動作…" Click="Variants" Background="#086A60" Foreground="White"/>
-      <Button Content="Excel を開く…" Click="LoadTable"/>
-      <Button x:Name="ReloadButton" Content="再読込" Click="Reload" IsEnabled="False" ToolTip="現在の Excel を再読込し、成功時に初期化します"/>
-      <Button Content="初期化" Click="Restart"/>
-      <Button Content="標準に戻す" Click="ResetTable"/>
-    </WrapPanel>
-  </DockPanel>
-  <TextBlock x:Name="TimerInfo" TextWrapping="Wrap" Foreground="#7B4504" Margin="2,0,0,6"/>
-  <TextBlock x:Name="CanLatest" Visibility="Collapsed" Foreground="#086A60" FontWeight="SemiBold" Margin="2,0,0,5"/>
-  <TextBlock x:Name="Variables" FontWeight="SemiBold" Foreground="#00695F" TextWrapping="Wrap" Margin="2,0,0,10"/>
-  <Border Style="{StaticResource Panel}" Background="#163B55">
-   <StackPanel>
-    <DockPanel>
-     <Button DockPanel.Dock="Right" x:Name="DiagramButton" Content="状態遷移図" Click="OpenDiagram" VerticalAlignment="Center" Margin="12,0,0,0"/>
-     <WrapPanel DockPanel.Dock="Right" x:Name="Chips" VerticalAlignment="Center" MaxWidth="230"/>
-     <StackPanel>
-      <DockPanel><TextBlock Text="現在の ECU 状態　 /　" FontSize="14" Foreground="#B6D6E4"/><TextBlock x:Name="TableName" Text="標準動作" Foreground="#B6D6E4" FontSize="14" TextTrimming="CharacterEllipsis"/></DockPanel>
-      <TextBlock x:Name="CurrentState" FontWeight="Bold" FontSize="30" Foreground="White" TextWrapping="Wrap"/>
-     </StackPanel>
-    </DockPanel>
-    <TextBlock x:Name="MachinesText" Visibility="Collapsed" Foreground="#83F2D2" FontWeight="Bold" TextWrapping="Wrap"/>
-    <TextBlock x:Name="Reason" Margin="0,8,0,0" Foreground="#C6F2E9" TextWrapping="Wrap"/>
-   </StackPanel>
-  </Border>
-  <Border Style="{StaticResource Panel}">
-   <StackPanel>
-    <DockPanel>
-     <TextBlock DockPanel.Dock="Right" Text="仮想入力のみ   /   単位 V" FontSize="14" Foreground="#47637C"/>
-     <TextBlock Text="アナログ電圧ポート" FontWeight="Bold" FontSize="18"/>
-    </DockPanel>
-    <StackPanel x:Name="PortList" Margin="0,6,0,0"/>
-   </StackPanel>
-  </Border>
-  <Border Style="{StaticResource Panel}">
-   <StackPanel>
-    <DockPanel>
-     <ComboBox DockPanel.Dock="Right" x:Name="Mode" Width="215" SelectedIndex="0" SelectionChanged="ModeChanged" Padding="8,4">
-      <ComboBoxItem Content="通常応答"/>
-      <ComboBoxItem Content="無応答（1 秒でタイムアウト）"/>
-      <ComboBoxItem Content="エラー応答（RC 01）"/>
-     </ComboBox>
-     <TextBlock Text="ダミー ECU   /   SOME/IP" FontWeight="Bold" VerticalAlignment="Center"/>
-    </DockPanel>
-    <UniformGrid Columns="3" Margin="0,10,0,8">
-     <StackPanel><TextBlock Text="従来の共通値  (0～100)"/><TextBlock x:Name="Level" FontSize="28" FontWeight="Bold" Foreground="#007265"/></StackPanel>
-     <StackPanel><TextBlock Text="周期受信数"/><TextBlock x:Name="Count" FontSize="28" FontWeight="Bold"/></StackPanel>
-     <StackPanel><TextBlock Text="直近の周期データ  (HEX)"/><TextBlock x:Name="Heartbeat" FontSize="28" FontWeight="Bold"/></StackPanel>
-    </UniformGrid>
-    <TextBlock x:Name="Last" TextWrapping="Wrap"/>
-    <Separator Margin="0,9"/>
-    <StackPanel x:Name="ModelControls">
-     <StackPanel x:Name="LegacyCan" Orientation="Horizontal">
-      <Button x:Name="CanReadButton" Content="模擬 CAN 読出し" Click="CanRead"/>
-      <TextBox x:Name="Input" Text="0" Width="46" MaxLength="3" VerticalContentAlignment="Center" HorizontalContentAlignment="Center"/>
-      <Button x:Name="CanWriteButton" Content="模擬 CAN 書込み" Click="CanWrite"/>
-
-     </StackPanel>
-     <WrapPanel x:Name="SheetCan" Visibility="Collapsed">
-      <ComboBox Width="300" x:Name="CanSelect" DisplayMemberPath="Label" SelectionChanged="SelectCan" Padding="6"/>
-      <TextBlock x:Name="CanCaption" Text=" 入力値（10進） " VerticalAlignment="Center"/>
-      <TextBox Width="60" x:Name="CanValue" Text="42" MaxLength="3" VerticalContentAlignment="Center"/>
-      <Button x:Name="CanSend" Content="仮想 CAN 送信" Click="SendCan" Margin="10,0,0,0"/>
-     </WrapPanel>
-     <TextBlock x:Name="State" Margin="0,8,0,0" Foreground="#00695F" FontWeight="Bold" TextWrapping="Wrap"/>
+  <Border x:Name="StatusBand" Grid.Row="1" Background="#15364E" Padding="16,10" CornerRadius="7" Margin="0,0,0,10">
+   <Grid>
+    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+    <StackPanel Margin="0,0,12,0">
+     <TextBlock x:Name="TableName" Text="標準動作" TextTrimming="CharacterEllipsis" Foreground="#B9D7E9"/>
+     <DockPanel Margin="0,2">
+      <TextBlock x:Name="CurrentState" Style="{StaticResource Summary}" MaxWidth="340" FontSize="24" FontWeight="Bold" Foreground="White"/>
+      <TextBlock x:Name="MachinesText" Style="{StaticResource Summary}" Margin="15,0,0,0" VerticalAlignment="Center" Foreground="#8BE9D0"/>
+     </DockPanel>
+     <TextBlock x:Name="Reason" Style="{StaticResource Summary}" Foreground="#C6F2E9"/>
     </StackPanel>
-   </StackPanel>
+    <Button Grid.Column="1" x:Name="DiagramButton" Content="状態遷移図" Click="OpenDiagram" VerticalAlignment="Center" Margin="0" Background="#D9F2EC"/>
+   </Grid>
   </Border>
-  <TextBlock x:Name="Hint" Text="起動中…" TextWrapping="Wrap" Margin="0,2,0,8" Foreground="#285C81"/>
- </StackPanel>
- </ScrollViewer>
+  <TabControl Grid.Row="2" x:Name="Workspace" Padding="12" BorderBrush="#CEDBE6" Background="White">
+   <TabItem x:Name="VariableTab" Header="内部変数">
+    <DockPanel>
+     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+      <TextBlock Text="変数名で検索" VerticalAlignment="Center"/>
+      <TextBox x:Name="VariableSearch" Width="190" Padding="6,4" Margin="10,0,16,0" TextChanged="SearchVariables"/>
+      <CheckBox x:Name="PinnedOnly" Content="監視対象のみ" VerticalAlignment="Center" Click="PinFilter"/>
+      <TextBlock x:Name="VariableCount" Foreground="#14685D" TextAlignment="Right" VerticalAlignment="Center"/>
+     </DockPanel>
+     <DataGrid x:Name="VariableGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
+         SelectionMode="Single" HeadersVisibility="Column" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#DEE9F1"
+         RowHeight="32" ColumnHeaderHeight="32" Background="White" BorderBrush="#CFDDE9" AlternatingRowBackground="#F3F8FC"
+         EnableRowVirtualization="True" VirtualizingPanel.VirtualizationMode="Recycling">
+      <DataGrid.Columns>
+       <DataGridTemplateColumn Header="監視" Width="60">
+        <DataGridTemplateColumn.CellTemplate><DataTemplate>
+         <CheckBox HorizontalAlignment="Center" VerticalAlignment="Center" IsChecked="{Binding Pinned,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}" Click="PinFilter" ToolTip="監視対象を切り替える"/>
+        </DataTemplate></DataGridTemplateColumn.CellTemplate>
+       </DataGridTemplateColumn>
+       <DataGridTextColumn Header="変数名" Width="2*" Binding="{Binding Name}" ElementStyle="{StaticResource Cell}"/>
+       <DataGridTextColumn Header="現在値" Width="2*" Binding="{Binding Value}" ElementStyle="{StaticResource Cell}" CanUserSort="False"/>
+       <DataGridTextColumn Header="単位" Width="90" Binding="{Binding Unit}" ElementStyle="{StaticResource Cell}"/>
+       <DataGridTextColumn Header="型" Width="95" Binding="{Binding Type}" ElementStyle="{StaticResource Cell}"/>
+       <DataGridTextColumn Header="属性" Width="70" Binding="{Binding Access}" ElementStyle="{StaticResource Cell}"/>
+      </DataGrid.Columns>
+     </DataGrid>
+    </DockPanel>
+   </TabItem>
+   <TabItem x:Name="VoltageTab" Header="電圧入力">
+    <DockPanel>
+     <TextBlock DockPanel.Dock="Top" Text="仮想電圧（V）　Enter で適用、Esc で取消。右クリックで最小・最大。スライダーは即時反映。" TextWrapping="Wrap" Foreground="#45637A" Margin="0,0,0,5"/>
+     <ScrollViewer x:Name="PortScroll" VerticalScrollBarVisibility="Auto"><StackPanel x:Name="PortList"/></ScrollViewer>
+    </DockPanel>
+   </TabItem>
+   <TabItem x:Name="CommunicationTab" Header="通信">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+     <StackPanel>
+      <WrapPanel Margin="0,0,0,10">
+       <Button Content="仮想通信を開く" Click="OpenConsole"/>
+       <Button x:Name="TraceButton" Content="UART モニター" Click="OpenTrace"/>
+       <Button x:Name="UartButton" Content="COM 通信…" Click="OpenUart"/>
+      </WrapPanel>
+      <TextBlock x:Name="ConnectionDetails" TextWrapping="Wrap" Foreground="#315D79"/>
+      <TextBlock x:Name="CanLatest" TextWrapping="Wrap" Foreground="#086A60" FontWeight="SemiBold" Margin="0,6"/>
+      <Expander x:Name="CanPanel" Header="仮想 CAN" Padding="4" Margin="0,4">
+       <StackPanel Margin="0,8">
+        <StackPanel x:Name="LegacyCan" Orientation="Horizontal">
+         <Button x:Name="CanReadButton" Content="模擬 CAN 読出し" Click="CanRead"/>
+         <TextBox x:Name="Input" Text="0" Width="50" MaxLength="3" Margin="0,0,6,0" VerticalContentAlignment="Center" HorizontalContentAlignment="Center"/>
+         <Button x:Name="CanWriteButton" Content="模擬 CAN 書込み" Click="CanWrite"/>
+        </StackPanel>
+        <WrapPanel x:Name="SheetCan" Visibility="Collapsed">
+         <ComboBox Width="260" x:Name="CanSelect" DisplayMemberPath="Label" SelectionChanged="SelectCan" Padding="6"/>
+         <TextBlock x:Name="CanCaption" Text=" 入力値（10進） " VerticalAlignment="Center"/>
+         <TextBox Width="60" x:Name="CanValue" Text="42" MaxLength="3" VerticalContentAlignment="Center"/>
+         <Button x:Name="CanSend" Content="仮想 CAN 送信" Click="SendCan" Margin="6,0,0,0"/>
+        </WrapPanel>
+       </StackPanel>
+      </Expander>
+      <Expander x:Name="SomeIpPanel" Header="ダミー ECU ／ SOME/IP" Padding="4" Margin="0,4">
+       <StackPanel Margin="0,8">
+        <ComboBox HorizontalAlignment="Left" x:Name="Mode" Width="255" SelectedIndex="0" SelectionChanged="ModeChanged" Padding="8,4">
+         <ComboBoxItem Content="通常応答"/><ComboBoxItem Content="無応答"/><ComboBoxItem Content="エラー応答（RC 01）"/>
+        </ComboBox>
+        <UniformGrid Columns="3" Margin="0,10,0,8">
+         <StackPanel><TextBlock Text="共通値（0～100）"/><TextBlock x:Name="Level" FontSize="23" FontWeight="Bold" Foreground="#007265"/></StackPanel>
+         <StackPanel><TextBlock Text="周期受信数"/><TextBlock x:Name="Count" FontSize="23" FontWeight="Bold"/></StackPanel>
+         <StackPanel><TextBlock Text="直近の周期データ (HEX)"/><TextBlock x:Name="Heartbeat" FontSize="23" FontWeight="Bold"/></StackPanel>
+        </UniformGrid>
+        <TextBlock x:Name="Last" TextWrapping="Wrap"/>
+       </StackPanel>
+      </Expander>
+     </StackPanel>
+    </ScrollViewer>
+   </TabItem>
+  </TabControl>
+  <StackPanel Grid.Row="3" Margin="2,7,2,0">
+   <DockPanel>
+    <TextBlock x:Name="TimerInfo" DockPanel.Dock="Right" Style="{StaticResource Summary}" MaxWidth="320" Foreground="#8C4906"/>
+    <TextBlock x:Name="State" Style="{StaticResource Summary}" Foreground="#00695F" FontWeight="SemiBold"/>
+   </DockPanel>
+   <TextBlock x:Name="Hint" Text="起動中…" Style="{StaticResource Summary}" Foreground="#285C81"/>
+  </StackPanel>
+ </Grid>
 </Window>
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

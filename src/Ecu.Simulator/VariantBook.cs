@@ -169,12 +169,12 @@ internal sealed partial class VariantBook
 
     internal Part Find(string number)=>Items.SingleOrDefault(i=>i.Number==number)
         ??throw new FormatException($"未登録の品番です。{number}");
+    internal string[] SharedNumbers(Part item)=>Items.Where(p=>p.Pattern==item.Pattern).Select(p=>p.Number).ToArray();
     internal string Preview(Part item)
     {
         var changes=patterns[item.Pattern];
-        var shared=Items.Where(p=>p.Pattern==item.Pattern).Select(p=>p.Number);
-        return "同じ動作の品番　"+string.Join("、",shared)+"\n"+
-            (changes.Count==0?"全項目が共通値です。":string.Join("\n",changes.Select(p=>$"{labels.GetValueOrDefault(p.Key,p.Key.Key)}　{p.Key.Common} → {p.Value}")));
+        return changes.Count==0?"全項目が共通値です。":
+            string.Join("\n",changes.Select(p=>$"{labels[p.Key]}　{p.Key.Common} → {p.Value}"));
     }
 
     internal void Write(string destination,string? number,bool demo=false)

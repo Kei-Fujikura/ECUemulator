@@ -11,10 +11,10 @@ try {
     $template = Get-Content docs/Layout.html.in -Raw -Encoding utf8
     $template.Replace('@@CONTENT@@',($content -join [Environment]::NewLine)) | Set-Content docs/Guide.html -Encoding utf8
     if ($DocsOnly) { return }
-    $folder = 'out/EcuSimulator-Handbook'
+    $folder = 'out/EcuSimulator-Handbook-21'
     if ((Test-Path $folder) -or (Test-Path "$folder.zip")) { $folder += '-'+(Get-Date -Format 'yyyyMMdd-HHmmss') }
     New-Item -ItemType Directory -Path "$folder/Runtime","$folder/docs" | Out-Null
-    Copy-Item docs/Guide.html,samples/FirstRun/* -Destination $folder
+    Copy-Item LICENSE,docs/Guide.html,samples/FirstRun/* -Destination $folder
     Copy-Item docs/*.md -Destination "$folder/docs"
     dotnet publish src/Ecu.Simulator -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -o "$folder/Runtime"
     if ($LASTEXITCODE) {throw 'Publish failed'}

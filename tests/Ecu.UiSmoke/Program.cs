@@ -28,9 +28,11 @@ class Program
         }
         var app = new Application();
         var w = new MainWindow { Opacity = 0, ShowActivated = false, ShowInTaskbar = false };
-        if(args is ["--variants"] or ["--variants",_]) w.VirtualOnly=true;
+        if(args is ["--variants"] or ["--variants",_] or ["--layout",_]) w.VirtualOnly=true;
         T Get<T>(string name) => (T)w.FindName(name);
         void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        void Menu(string name)=>Get<MenuItem>(name).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        string Values()=>string.Join(", ",w.VariableGrid.Items.Cast<VariableRow>().Select(row=>$"{row.Name}   {row.Value}"));
         Grid Row(int i) => (Grid)Get<StackPanel>("PortList").Children[i];
         void Set(int i, string voltage)
         {
@@ -49,6 +51,11 @@ class Program
             {
                 w.Show();
                 await Task.Delay(250);
+                if(args is ["--layout",var outputPath])
+                {
+                    await LayoutSmoke.Run(w,outputPath);
+                    return;
+                }
                 if(args is ["--variants"] or ["--variants",_])
                 {
                     var dir=System.IO.Directory.CreateTempSubdirectory();
@@ -66,19 +73,19 @@ class Program
                                 picker.Search.Text="短時間";
                                 if(picker.List.Items.Count!=2) throw new Exception("filter");
                                 picker.List.SelectedIndex=0;
-                                if(!picker.Details.Text.Contains("2000 → 500") || !picker.Details.Text.Contains("CAM-03"))
+                                if(!picker.Details.Text.Contains("2000 → 500") || !picker.SharedItems.Items.Contains("CAM-03"))
                                     throw new Exception("preview");
                                 Click(picker.ApplyButton);
                             }
                             finally { if(picker.IsVisible) picker.Close(); }
                         });
-                        Click(Get<Button>("VariantsButton"));
+                        Menu("VariantsButton");
                         await choose;
                         Click(Get<Button>("ReloadButton"));
                         await Task.Delay(350);
                         if(!Get<TextBlock>("TableName").Text.Contains("CAM-02") ||
-                            !Get<TextBlock>("Variables").Text.Contains("Offset   12"))
-                            throw new Exception("apply or reload: "+Get<TextBlock>("Variables").Text);
+                            !Values().Contains("Offset   12"))
+                            throw new Exception("apply or reload: "+Values());
                         Console.WriteLine("Variants: select / preview / switch / reload OK");
                         var stream=System.IO.Path.Combine(dir.FullName,"StreamSeries.xlsx");
                         new VariantBook(System.IO.Path.Combine(AppContext.BaseDirectory,"Products","StreamDemo","Stream.xlsx")).Write(stream,null,true);
@@ -119,7 +126,7 @@ class Program
                     catch (OperationCanceledException) when (silent) { }
                 }
                 Check("Ready");
-                Click(Get<Button>("PowerButton"));
+                Menu("PowerButton");
                 Click(Get<Button>("DiagramButton"));
                 var graph=w.OwnedWindows.OfType<DiagramWindow>().Single();
                 async Task CaptureGraph(string phase)
@@ -164,7 +171,7 @@ class Program
                 Check("Standby");
                 Set(0,"0");
                 Check("Off");
-                Click(Get<Button>("ProductButton"));
+                Menu("ProductButton");
                 Check("Active");
                 await using var host = new UartHost.VirtualUartClient();
                 async Task Expect(string command,string expected)
@@ -203,7 +210,7 @@ class Program
                     throw new Exception("Expected silence");
                 }
                 catch (UartHost.UartSilenceException) { Console.WriteLine("Off -> timeout"); }
-                Click(Get<Button>("TimerButton"));
+                Menu("TimerButton");
                 Check("Idle");
                 await Expect("START","Booting");
                 await Task.Delay(2250);
@@ -224,7 +231,7 @@ class Program
                     encoder.Save(file);
                 }
 
-                Click(Get<Button>("PacketButton"));
+                Menu("PacketButton");
                 Check("Active");
                 Click(Get<Button>("TraceButton"));
                 var trace=w.OwnedWindows.Cast<Window>().Single(v=>v.Title.Contains("モニター"));
@@ -236,7 +243,7 @@ class Program
                 if (Convert.ToHexString(ack)!="55AA0020A000286BEEFF83000054410C8AC01DFEFF0807E8A9A6E9A8934104000003FF55E803")
                     throw new Exception("Packet response mismatch");
                 await Task.Delay(300);
-                if(!Get<TextBlock>("Variables").Text.Contains("試験A")) throw new Exception("Packet display");
+                if(!Values().Contains("試験A")) throw new Exception("Packet display");
                 if (args.Length>0)
                 {
                     var root=(FrameworkElement)w.Content;
@@ -300,7 +307,7 @@ class Program
                 trace.Close();
                 Click(Get<Button>("ReloadButton"));
                 await Task.Delay(350);
-                if(Get<TextBlock>("Variables").Text.Contains("試験A")) throw new Exception("Reload");
+                if(Values().Contains("試験A")) throw new Exception("Reload");
                 var assistTask=w.Dispatcher.InvokeAsync(async ()=>{
                     var dialog=w.OwnedWindows.Cast<Window>().Single(v=>v.Title.Contains("入力支援"));
                     try
@@ -358,7 +365,7 @@ class Program
                     }
                     finally { dialog.Close(); }
                 });
-                Click(Get<Button>("AssistButton"));
+                Menu("AssistButton");
                 await assistTask.Task.Unwrap();
                 if(!Get<TextBlock>("TableName").Text.Contains("Packet.xlsx")) throw new Exception("Review changed active file");
                 Console.WriteLine("Workbook assistant OK");
@@ -428,7 +435,7 @@ class Program
                 });
                 try
                 {
-                    Click(Get<Button>("AssistButton"));
+                    Menu("AssistButton");
                     await editTask.Task.Unwrap();
                     Get<ComboBox>("CanSelect").SelectedIndex=1;
                     Click(Get<Button>("CanSend"));
@@ -475,7 +482,7 @@ class Program
                     }
                     finally { if(dialog.IsVisible) dialog.Close(); }
                 });
-                Click(Get<Button>("AssistButton"));
+                Menu("AssistButton");
                 await shareTask.Task;
                 Get<ComboBox>("CanSelect").SelectedIndex=0;
                 Get<TextBox>("CanValue").Text="1";
@@ -533,7 +540,7 @@ class Program
                     }
                     finally { if(dialog.IsVisible) dialog.Close(); }
                 });
-                Click(Get<Button>("AssistButton"));
+                Menu("AssistButton");
                 await multiTask.Task.Unwrap();
                 Get<TextBox>("CanValue").Text="1";
                 Click(Get<Button>("CanSend"));
@@ -585,7 +592,7 @@ class Program
                     }
                     finally {if(dialog.IsVisible) dialog.Close();}
                 });
-                Click(Get<Button>("AssistButton"));
+                Menu("AssistButton");
                 await chainTask.Task.Unwrap();
                 Get<TextBox>("CanValue").Text="1";
                 Click(Get<Button>("CanSend"));

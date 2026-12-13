@@ -79,6 +79,27 @@ internal sealed class StateDiagram
                 if(Unreachable.Add(leaf)) order.Add(leaf);
         }
         States=order.ToArray();
+        RouteLinks();
+    }
+
+    // Only the drawing is narrowed. The searchable table keeps the full definition.
+    public StateDiagram Nearby(IEnumerable<string> current)=>new(this,current);
+    StateDiagram(StateDiagram all,IEnumerable<string> current)
+    {
+        var centers=current.Intersect(all.States).ToHashSet();
+        Rules=all.Rules.Where(r=>centers.Contains(r.From)||centers.Contains(r.To)).ToArray();
+        var before=Rules.Where(r=>centers.Contains(r.To)).Select(r=>r.From).Except(centers);
+        var after=Rules.Where(r=>centers.Contains(r.From)).Select(r=>r.To).Except(centers);
+        var neighbours=before.Concat(after).Distinct().ToArray();
+        int half=neighbours.Length/2;
+        States=neighbours.Take(half).Concat(centers).Concat(neighbours.Skip(half)).ToArray();
+        Loops=all.Loops;
+        Unreachable=all.Unreachable;
+        RouteLinks();
+    }
+
+    void RouteLinks()
+    {
         var index=States.Select((s,i)=>(s,i)).ToDictionary(p=>p.s,p=>p.i);
         // Short edges stay close to the state cards. Forward and reverse routes use separate lanes.
         var lanes=new Dictionary<bool,List<List<(int Lo,int Hi)>>>{{true,[]},{false,[]}};

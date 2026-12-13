@@ -17,7 +17,7 @@
 <p>本体だけで試す場合は画面下の Power を選んで入力値 1 を送ります。次に WriteDrive を選び、要求 HEX に <code>A1D204FF838B</code> を入力して送信します。固定部 A1 も含めます。画面例はモード変更前の表示です。</p>
 <img src="Shared.png" alt="Active での共有変数と直近の CAN 周期フレーム">
 <h2>2　電文を変更する</h2>
-<p>Shared.xlsx を別名保存し、編集後は「入力支援」で保存内容を確認して適用します。自分のコピーは Start-SharedDemo.cmd と Run-SharedHost481.cmd のそれぞれにドロップできます。サンプルのイベント名やチャンネルを変えたときは CMD 側の引数も合わせます。</p>
+<p>Shared.xlsx を別名保存し、編集後は「その他」→「入力支援（単品・ひな形）…」で保存内容を確認して適用します。自分のコピーは Start-SharedDemo.cmd と Run-SharedHost481.cmd のそれぞれにドロップできます。サンプルのイベント名やチャンネルを変えたときは CMD 側の引数も合わせます。</p>
 <p>「CAN通信」の <code>struct:A1/Drive</code> は固定部 A1 と「データ構造」の Drive を連結します。<code>struct:/Report</code> は固定部なしです。固定部を含む全長は 8 バイト以内、固定長のみ。位置は固定部の直後が 0 です。書込対象は RAM に限定し、全項目を検証してから一括更新します。異常な温度を含む A100007FFF00 は E1 になり、速度も元のままです。</p>
 <table><tr><th>位置</th><th>バイト・ビット</th><th>変数</th></tr>
 <tr><td>0～1</td><td>D2 04</td><td>Speed。UInt16、LE で 1234 rpm</td></tr>

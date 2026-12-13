@@ -54,7 +54,7 @@ private async void ReadButton_Click(object sender, EventArgs e)
     }
 }</pre>
 <h2>4　通知を並行して受け取る</h2>
-<p>シミュレーターで「通知例」を選びます。接続済みの uart と有効期限を設定した token を使います。仮想 UART の読み出しループはクライアント内部で 1 本だけ動きます。要求応答は requestId で照合し、uart.notify は別キューへ渡します。</p>
+<p>シミュレーターで「定義を開く」→「サンプルを読み込む」→「通知例」を選びます。接続済みの uart と有効期限を設定した token を使います。仮想 UART の読み出しループはクライアント内部で 1 本だけ動きます。要求応答は requestId で照合し、uart.notify は別キューへ渡します。</p>
 <pre>await uart.SubscribeAsync("UART1", true, token);
 await uart.SubscribeAsync("UART2", true, token);
 byte[] boot = await uart.RequestAsync("UART1",

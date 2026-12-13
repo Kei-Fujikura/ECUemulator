@@ -15,7 +15,17 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Width=Math.Min(Width,SystemParameters.WorkArea.Width);
+        Height=Math.Min(Height,SystemParameters.WorkArea.Height);
         BuildInputs();
+        SizeChanged+=(_,_)=>{
+            bool compact=ActualHeight<560;
+            Dashboard.Margin=compact?new Thickness(9,5,9,5):new Thickness(16,12,16,12);
+            Toolbar.Margin=StatusBand.Margin=new Thickness(0,0,0,compact?4:10);
+            StatusBand.Padding=compact?new Thickness(12,3,12,3):new Thickness(16,10,16,10);
+            Workspace.Padding=new Thickness(compact?6:12);
+            CurrentState.FontSize=compact?20:24;
+        };
         Loaded += (_, _) => Open();
         Closing += CloseDemo;
         timer.Tick += (_, _) => RefreshView();
@@ -39,7 +49,7 @@ public partial class MainWindow : Window
     {
         if(diagram==null)
         {
-            diagram=new DiagramWindow(ecu.Model,()=>partNumber==null?TableName.ToolTip as string:null,UseTable)
+            diagram=new DiagramWindow(ecu.Model,()=>partNumber==null?TableName.ToolTip as string:null,UseTable,()=>partNumber==null?null:TableName.Text)
                 {Owner=this,Opacity=Opacity,ShowActivated=Opacity>0,ShowInTaskbar=Opacity>0};
             diagram.Closed+=(_,_)=>diagram=null;
             diagram.Show();
@@ -92,7 +102,7 @@ public partial class MainWindow : Window
             ServerInfo.Foreground=System.Windows.Media.Brushes.Firebrick;
             ServerInfo.ToolTip=ServerInfo.Text="仮想通信 停止   "+ex.GetBaseException().Message;
         }
-        Hint.Text="仮想通信は channels.json で設定します。";
+        Hint.Text=online?"仮想通信は channels.json で設定します。":ServerInfo.Text;
         if (!udp) { ecu.LastRequest="UDP 停止中"; return; }
         try { ecu.Start(); Hint.Text+="   UDP 36102 待受中"; }
         catch (Exception ex) { ecu.Fault="UDP 36102 停止   "+ex.GetBaseException().Message; }
@@ -159,7 +169,7 @@ public partial class MainWindow : Window
         BuildInputs();
         Hint.Text=$"{number} の初期状態に戻しました。";
     }
-    void UseTable(string? path)
+    internal void UseTable(string? path)
     {
         try
         {

@@ -3,7 +3,7 @@
 <h1>時間制御を仮想 UART で試す</h1>
 <p>架空の ECU に起動時間と通信監視を設定し、入力値の演算を試します。製品固有の条件と時刻は <a href="Timed.xlsx">Timed.xlsx</a> に定義しています。専用 DLL、実 COM、Excel のインストールは実行時に不要です。</p>
 <h2>1　付属のホストで動かす</h2>
-<ol><li>配布 ZIP をすべて展開して <b>Start-TimerDemo.cmd</b> を実行します。既に本体を開いている場合は「時間制御例」を押します。表示は Timed.xlsx、Idle、BATT 12.5 V です。</li>
+<ol><li>配布 ZIP をすべて展開して <b>Start-TimerDemo.cmd</b> を実行します。既に本体を開いている場合は「定義を開く」→「サンプルを読み込む」→「時間制御例」を押します。表示は Timed.xlsx、Idle、BATT 12.5 V です。</li>
 <li>同じフォルダーで <b>Run-TimerHost.cmd</b> を実行します。ホストは仮想 UART1 に ASCII と CR LF を送り、応答を確認します。実行中は本体の電圧や定義を変更しないでください。</li>
 <li>約 5 秒後に <code>Timed demo completed.</code> が出れば完了です。最終状態は Lost、Result は 0 です。「初期化」で全変数と電圧を初期値に戻せます。</li></ol>
 <img src="Timed.png" alt="Active で Watchdog と Tick の残り時間、Raw 42 と Result 89 を表示">
@@ -14,13 +14,13 @@
 <tr><td>0.9 秒待って PING</td><td>PONG。Watchdog が 2 秒に戻ります。</td></tr>
 <tr><td>さらに 1.2 秒後に STATE? と COUNT?</td><td>Active。Counter は 250 ms ごとに変化します。読出しで Watchdog は延長されません。</td></tr>
 <tr><td>さらに 1.1 秒後に STATE? と OUT?</td><td>最後の PING から 2 秒を超えたため Lost、OUT=0。次の START で再起動できます。</td></tr></table>
-<p>時間の設定や期待値を変更するとこの一括デモは途中で止まる場合があります。手動確認には「仮想通信を開く」で要求を選ぶか、配布先から次を実行します。監視時間が短い場合は下表の C8 を 30000 にしたコピーを読み込んでください。</p>
+<p>時間の設定や期待値を変更するとこの一括デモは途中で止まる場合があります。手動確認には「通信」→「仮想通信を開く」で要求を選ぶか、配布先から次を実行します。監視時間が短い場合は下表の C8 を 30000 にしたコピーを読み込んでください。</p>
 <pre>.\UartHost\UartHost.exe --text START
 .\UartHost\UartHost.exe --text STATE?
 .\UartHost\UartHost.exe --text SCALE=42
 .\UartHost\UartHost.exe --text PING</pre>
 <h2>2　Excel の編集例</h2>
-<p>ブックをコピーして固定値で編集し、保存後に「Excel を開く…」で再読込します。読み込み成功時は状態とタイマーが初期化されます。シート名・列名・6 行目の見出しは維持します。従来の製品例には追加シートは不要です。</p>
+<p>ブックをコピーして固定値で編集し、保存後に「定義を開く」→「Excel を開く…」で再読込します。読み込み成功時は状態とタイマーが初期化されます。シート名・列名・6 行目の見出しは維持します。従来の製品例には追加シートは不要です。</p>
 <table><tr><th>シートとセル</th><th>試す変更</th><th>確認点</th></tr>
 <tr><td>タイマー C7</td><td>2000 → 5000</td><td>起動待ちが 5 秒になる</td></tr>
 <tr><td>タイマー C8</td><td>2000 → 500</td><td>Active への進入または最後の PING から 500 ms で Lost</td></tr>

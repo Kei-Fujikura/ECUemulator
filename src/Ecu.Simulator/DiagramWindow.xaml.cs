@@ -14,6 +14,7 @@ internal partial class DiagramWindow : Window
     readonly LevelModel? model;
     readonly Func<string?>? path;
     readonly Action<string>? apply;
+    readonly Func<string?>? seriesTitle;
     readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromMilliseconds(175)};
     DiagramSnapshot snapshot;
     StateDiagram graph;
@@ -44,19 +45,23 @@ internal partial class DiagramWindow : Window
     DiagramTrial? trial;
     public int? SelectedRow {get; private set;}
 
-    public DiagramWindow(LevelModel model,Func<string?> path,Action<string> apply)
-        :this(model.Diagram,model,path,apply) {}
+    public DiagramWindow(LevelModel model,Func<string?> path,Action<string> apply,Func<string?>? seriesTitle=null)
+        :this(model.Diagram,model,path,apply,seriesTitle) {}
     public DiagramWindow(Definition draft)
         :this(new DiagramSnapshot(draft,0,draft.Initial,"",[]),null,null,null) {}
 
-    DiagramWindow(DiagramSnapshot state,LevelModel? model,Func<string?>? path,Action<string>? apply)
+    DiagramWindow(DiagramSnapshot state,LevelModel? model,Func<string?>? path,Action<string>? apply,Func<string?>? seriesTitle=null)
     {
+        this.seriesTitle=seriesTitle;
         this.model=model;
         this.path=path;
         this.apply=apply;
         snapshot=state;
         graph=new(state.Definition);
         InitializeComponent();
+        Width=Math.Min(Width,SystemParameters.WorkArea.Width);
+        Height=Math.Min(Height,SystemParameters.WorkArea.Height);
+        Nearby.IsChecked=graph.States.Length>5;
         if(model==null)
         {
             trial=new(state.Definition);
@@ -77,13 +82,19 @@ internal partial class DiagramWindow : Window
         SetMachines();
         RenderState();
         Loaded+=(_,_)=>FitMap();
+        if(model!=null) SizeChanged+=(_,_)=>{
+            bool compact=ActualWidth<1000;
+            TrailWidth.Width=new GridLength(compact?0:308);
+            TrailPanel.Visibility=compact?Visibility.Collapsed:Visibility.Visible;
+        };
     }
     void FitMap()
     {
         if(Viewport.ActualWidth>0 && Viewport.ActualHeight>0)
-            Zoom.Value=Math.Clamp(Math.Min((Viewport.ActualWidth-6)/Map.Width,(Viewport.ActualHeight-6)/Map.Height),Zoom.Minimum,1);
+            Zoom.Value=Math.Clamp(Math.Min((Viewport.ActualWidth-6)/Map.Width,(Viewport.ActualHeight-6)/Map.Height),Nearby.IsChecked==true?0.75:Zoom.Minimum,1);
     }
-    void Fit(object sender,RoutedEventArgs e)=>FitMap();
+    void ChangeArea(object sender,RoutedEventArgs e){Draw();FitMap();}
+    void Fit(object sender,RoutedEventArgs e){Nearby.IsChecked=false; Draw(); FitMap();}
     void SetEvents()
     {
         EventName.ItemsSource=trial!.Choices.Select(r=>r.Event).Distinct().ToArray();
@@ -141,6 +152,7 @@ internal partial class DiagramWindow : Window
         {
             SetMachines();
             graph=new(next.Definition);
+            Nearby.IsChecked=graph.States.Length>5;
             from=to=null;
             Query.Clear();
         }
@@ -159,7 +171,8 @@ internal partial class DiagramWindow : Window
     {
         var visible=VisibleMoves;
         var move=visible.FirstOrDefault();
-        BookName.Text=model==null?"編集プレビュー":System.IO.Path.GetFileName(path!())??"標準動作";
+        BookName.Text=model==null?"編集プレビュー":seriesTitle?.Invoke()??System.IO.Path.GetFileName(path!())??"標準動作";
+        BookName.ToolTip=BookName.Text;
         var current=scope==null?snapshot.Current.State:snapshot.Machines.First(m=>m.Name==scope).State;
         var config=snapshot.Definition.Configuration;
         var initial=config.Starts.First(s=>scope==null||config.Owner(s.State)==scope);
@@ -213,7 +226,10 @@ internal partial class DiagramWindow : Window
     {
         var rule=Rows.SelectedItem as DiagramRule;
         EditButton.IsEnabled=rule is {Voltage:false,Row:not 0} && (model==null || path!()!=null);
-        EditButton.ToolTip=rule?.Voltage==true?"電圧遷移は Excel で編集します。":"状態遷移表の該当行を開きます。";
+        bool series=seriesTitle?.Invoke()!=null;
+        if(model!=null) EditButton.Content=series?"シリーズ原本を参照": "選択行を編集…";
+        ToolTipService.SetShowOnDisabled(EditButton,true);
+        EditButton.ToolTip=series?"シリーズ原本の Excel で定義行を編集し、本体で再読込してください。":rule?.Voltage==true?"電圧遷移は Excel で編集します。":"状態遷移表の該当行を開きます。";
     }
     void OpenRow(object sender,MouseButtonEventArgs e)
     {
@@ -249,12 +265,14 @@ internal partial class DiagramWindow : Window
         var orange=ColorOf("#BC4B0A");
         var muted=ColorOf("#54728A");
         var config=snapshot.Definition.Configuration;
+        var drawing=Nearby.IsChecked==true?graph.Nearby(snapshot.Machines.Select(m=>m.State)):graph;
+        if(model!=null) Legend.Text=$"図 {drawing.States.Length} / {graph.States.Length} 状態　　緑枠は現在状態。状態・矢印を選んで表を絞り込みます。";
         const double pitch=270,card=186;
         double height=config.Explicit?104:80;
-        int Lanes(bool forward)=>graph.Links.Where(l=>l.Forward==forward).Select(l=>l.Lane+1).DefaultIfEmpty().Max();
+        int Lanes(bool forward)=>drawing.Links.Where(l=>l.Forward==forward).Select(l=>l.Lane+1).DefaultIfEmpty().Max();
         double top=14+Lanes(true)*38;
         Map.Height=top+height+14+Lanes(false)*38;
-        Map.Width=graph.States.Length*pitch;
+        Map.Width=drawing.States.Length*pitch;
         void Put(UIElement element,double x,double y)
         {
             Canvas.SetLeft(element,x); Canvas.SetTop(element,y); Map.Children.Add(element);
@@ -271,7 +289,7 @@ internal partial class DiagramWindow : Window
             TextTrimming=TextTrimming.CharacterEllipsis,Margin=new(7,0,7,0)};
         var latest=snapshot.Moves.GroupBy(m=>config.Owner(m.From)).ToDictionary(g=>g.Key,g=>g.First());
         var labels=new List<(Border Label,double X,double Y)>();
-        foreach(var link in graph.Links.OrderBy(l=>l.Lane))
+        foreach(var link in drawing.Links.OrderBy(l=>l.Lane))
         {
             var recent=latest.GetValueOrDefault(config.Owner(link.Rules[0].From));
             bool hot=recent!=null && link.Rules.Any(r=>r.Same(recent));
@@ -291,9 +309,9 @@ internal partial class DiagramWindow : Window
             labels.Add((tag,(a+b)/2-89,y-14));
         }
         foreach(var label in labels) Put(label.Label,label.X,label.Y);
-        for(int i=0;i<graph.States.Length;i++)
+        for(int i=0;i<drawing.States.Length;i++)
         {
-            string state=graph.States[i];
+            string state=drawing.States[i];
             bool current=snapshot.Machines.Any(m=>m.State==state);
             bool selected=from==state;
             bool isolated=graph.Unreachable.Contains(state);
@@ -305,16 +323,29 @@ internal partial class DiagramWindow : Window
             if(current) notes.Add(model==null?"仮の状態":"現在");
             if(isolated) notes.Add("初期から経路なし");
             if(notes.Count==0) notes.Add("状態");
-            var scope=string.Join(" › ",new[]{config.Owner(state)}.Concat(config.Path(state).SkipLast(1)));
-            if(config.Explicit) stack.Children.Add(Label(scope,muted,13));
+            var statePath=string.Join(" › ",new[]{config.Owner(state)}.Concat(config.Path(state).SkipLast(1)));
+            if(config.Explicit) stack.Children.Add(Label(statePath,muted,13));
             stack.Children.Add(Label(string.Join(" ・ ",notes),color,12));
             stack.Children.Add(Label(state,color,19));
             stack.Children.Add(Label($"自己遷移   {loops} 件",color,12));
             var node=Hit(stack,current?ColorOf("#D9F8EF"):selected?ColorOf("#E1EFFF"):Brushes.White,
-                selected && !current?ColorOf("#245ABC"):color,card,height,()=>SetFilter(state,null),scope+" › "+state+" の遷移条件を表示");
+                selected && !current?ColorOf("#245ABC"):color,card,height,()=>SetFilter(state,null),statePath+" › "+state+" の遷移条件を表示");
             if(current || selected) node.BorderThickness=new(3);
             Put(node,(i+.5)*pitch-card/2,top);
-            if(current && follow) Dispatcher.InvokeAsync(()=>{if(node.IsLoaded) node.BringIntoView();});
+            if(current && state==(scope==null?snapshot.Current.State:snapshot.Machines.First(m=>m.Name==scope).State)
+                && (follow || Nearby.IsChecked==true))
+            {
+                double center=(i+0.5)*pitch;
+                Dispatcher.InvokeAsync(()=>{
+                    if(!node.IsLoaded || !Map.Children.Contains(node))return;
+                    if(Nearby.IsChecked==true)
+                    {
+                        Viewport.ScrollToHorizontalOffset(Math.Max(0,center*Zoom.Value-Viewport.ViewportWidth/2));
+                        Viewport.ScrollToVerticalOffset(Math.Max(0,(top+height/2)*Zoom.Value-Viewport.ViewportHeight/2));
+                    }
+                    else if(follow) node.BringIntoView();
+                },DispatcherPriority.ContextIdle);
+            }
         }
         if(model==null) Status.Text=graph.Unreachable.Count==0?"編集中の状態遷移と電圧遷移を表示しています。保存時に製品定義全体を検証します。":
             "初期状態から図上の経路がない状態   "+string.Join("、",graph.Unreachable);

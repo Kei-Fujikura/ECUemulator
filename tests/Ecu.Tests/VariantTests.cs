@@ -212,7 +212,8 @@ public class VariantTests : IDisposable
         new VariantBook(source).Write(Master,null,true);
         var original=File.ReadAllBytes(Master);
         var book=new VariantBook(Master);
-        Assert.Contains("CAM-03",book.Preview(book.Find("CAM-02")));
+        Assert.Contains("CAM-03",book.SharedNumbers(book.Find("CAM-02")));
+        Assert.DoesNotContain("CAM-03",book.Preview(book.Find("CAM-02")));
         Assert.Throws<FormatException>(()=>new LevelModel().Load(Master));
         book.Write(Single,number);
         Assert.False(VariantBook.IsSeries(Single));

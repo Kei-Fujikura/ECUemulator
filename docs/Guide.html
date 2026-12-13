@@ -17,7 +17,7 @@ h1{font-size:1.8rem;line-height:1.4;margin:0 0 1em}h2{color:var(--accent);font-s
 <ol>
 <li>ZIP を展開する。既に開いているシミュレーターを閉じ、検査ホストの自動送信を止める。練習で値を変更し、最後に ECU 全体を初期化する。</li>
 <li><strong>01-Start.cmd</strong> を開く。本体に CAM-01、Active、Level 10 が表示されることを確認する。起動対象は Runtime/Products/Series/StarterSeries.xlsx。仮想通信の待受は 127.0.0.1 の 51000。</li>
-<li>本体で「UART モニター」を開く。<strong>02-Try.cmd</strong> を実行し、次の 3 組が順に表示されることを確認する。最後の値は 10 に戻る。途中の値を見たい場合は次の Postman 手順を使う。</li>
+<li>本体で「通信」→「UART モニター」を開く。<strong>02-Try.cmd</strong> を実行し、次の 3 組が順に表示されることを確認する。最後の値は 10 に戻る。途中の値を見たい場合は次の Postman 手順を使う。</li>
 <li>使い終えたらシミュレーターのウィンドウを閉じる。</li>
 </ol>
 <table>
@@ -46,6 +46,15 @@ h1{font-size:1.8rem;line-height:1.4;margin:0 0 1em}h2{color:var(--accent);font-s
 </tr>
 </tbody>
 </table>
+<h2 id="ver.21">Ver.21 の画面操作</h2>
+<p>画面上部に製品と現在状態、下部に操作結果を表示する。中央のタブを切り替えても確認できる。表示が省略された場合はマウスを重ねる。</p>
+<ul>
+<li><strong>内部変数</strong>　名前で検索し、必要な行の「監視」にチェックを入れる。検索欄を空にして「監視対象のみ」を選ぶと、選んだ変数をまとめて確認できる。監視対象は同じ定義の再読込や初期化では維持され、品番の切替や終了で解除される。</li>
+<li><strong>電圧入力</strong>　ポートがある製品で表示される。数値は Enter または「適用」で反映し、未反映の入力は Esc で取り消せる。エラーは該当行で確認する。スライダーは即時反映。「適用」を右クリックすると最小・最大を選べる。</li>
+<li><strong>通信</strong>　UART モニターと COM 通信を開ける。仮想 CAN と SOME/IP は必要な項目を展開する。</li>
+<li><strong>状態遷移図</strong>　6 状態以上では「現在状態の前後」から開始する。周囲はスクロールで確認できる。「全体表示」で全状態に戻る。</li>
+<li><strong>定義変更</strong>　Excel を原本として編集・保存する。「再読込」はファイルを読み直し、「初期化」は読込済みの定義で状態と値を戻す。どちらも実行前にホストの送信を止める。</li>
+</ul>
 <h2 id="postman-1">Postman で 1 件ずつ試す</h2>
 <p>FirstRun.postman_collection.json を取り込み、上から順に Send する。03 の後で本体の Level を見る。05 では変数一覧、06 では初期化、07 では初期値の読出しを確認できる。PowerShell を実行できない環境ではこの手順だけでよい。</p>
 <pre><code class="language-http">POST http://127.0.0.1:51000/api/v1/exchange
@@ -92,7 +101,7 @@ Content-Type: application/json
 </tr>
 </tbody>
 </table>
-<p><strong>変更練習</strong>　コピーの「内部変数」C7 を 15 に変えて保存する。本体の「品番・動作…」→「シリーズを開く」からコピーを選び、CAM-01 を初期化する。Postman の 04 だけを送ると LEVEL=15。02-Try.cmd は元の初期値 10 を確認するため、変更練習後は 01-Start.cmd で元のサンプルを起動し直す。Client.ps1 の送信値は固定で、ホスト通信シートを変更しても変化しない。</p>
+<p><strong>変更練習</strong>　コピーの「内部変数」C7 を 15 に変えて保存する。本体の「定義を開く」→「品番・動作…」→「シリーズを開く」からコピーを選び、CAM-01 を初期化する。Postman の 04 だけを送ると LEVEL=15。02-Try.cmd は元の初期値 10 を確認するため、変更練習後は 01-Start.cmd で元のサンプルを起動し直す。Client.ps1 の送信値は固定で、ホスト通信シートを変更しても変化しない。</p>
 <h2 id="section-1">応答がない場合</h2>
 <ul>
 <li>接続できない場合は本体の仮想通信表示と 51000 の重複を確認。複数のシミュレーターを同じ待受で使わない。</li>

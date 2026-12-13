@@ -51,10 +51,6 @@ internal sealed class LevelModel
             v.Name, type=v.Type.ToString(),v.Value,v.Unit,access=v.Access.ToString()
         }).ToArray() ?? []; }
     }
-    public string VariableSummary
-    {
-        get { lock (gate) return Product==null ? "" : string.Join("     ",Product.Variables.Select(v=>$"{v.Name}   {v.Value}{v.Unit}")); }
-    }
     public ExcelProduct.TimerInfo[] Timers
     {
         get { lock(gate) return Product?.Timers(Environment.TickCount64) ?? []; }

@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 Push-Location $PSScriptRoot
 try {
-    $dist = 'out/Ecu-Simulator-20'
+    $dist = 'out/Ecu-Simulator-21'
     if (Test-Path -LiteralPath $dist) { $dist += '-' + (Get-Date -Format 'yyyyMMdd-HHmmss') }
     dotnet publish src/Ecu.Simulator -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -o $dist
     if ($LASTEXITCODE) { throw 'Simulator publish failed' }

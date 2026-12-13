@@ -16,6 +16,9 @@ internal partial class TransitionWindow : Window
         this.reserved=reserved;
         book=new(path);
         InitializeComponent();
+        Width=Math.Min(Width,SystemParameters.WorkArea.Width);
+        Height=Math.Min(Height,SystemParameters.WorkArea.Height);
+        SizeChanged+=(_,_)=>HelpText.Visibility=ActualHeight<600?Visibility.Collapsed:Visibility.Visible;
         FileLabel.Text=Path.GetFileName(path);
         Start.ItemsSource=book.Rows.Select(r=>r.From).Distinct().ToArray();
         Start.Text=book.Initial;

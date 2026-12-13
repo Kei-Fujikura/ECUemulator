@@ -8,9 +8,9 @@
 <li>検索欄に <code>Reject</code> を入れ、応答行を選びます。詳細の「データ構造!15 Blob 長さ不正」は想定した拒否です。Sequence が 4000000000 のままなら先頭の値も保護されています。検索を消して全件に戻します。</li></ol>
 <p>次は画面試験の例です。後半の HTTP は下記の切り分け用に追加送信したものです。</p><img src="Monitor.png" alt="要求と応答、配列長不正、未完、破棄、検査値不一致">
 <h2>2　自分の定義に置き換える</h2>
-<p>Products/PacketDemo/Packet.xlsx を別名でコピーします。テキスト主体なら Products/UartDemo/EcuModel.xlsx から始めます。配布版の各フォルダー内の Guide.html に列の意味があります。最初は変数の初期値だけを変更し、Excel で保存します。起動中は「Excel を開く」でコピーを選択し、以降は保存後「再読込」を押します。次回はそのファイルを Start-Monitor.cmd にドロップできます。</p>
+<p>Products/PacketDemo/Packet.xlsx を別名でコピーします。テキスト主体なら Products/UartDemo/EcuModel.xlsx から始めます。配布版の各フォルダー内の Guide.html に列の意味があります。最初は変数の初期値だけを変更し、Excel で保存します。起動中は「定義を開く」→「Excel を開く…」でコピーを選択し、以降は保存後「再読込」を押します。次回はそのファイルを Start-Monitor.cmd にドロップできます。</p>
 <p><b>再読込は成功時に状態・変数・タイマー・受信途中のデータを初期化します。</b>ホスト送信を止めてから行います。読込失敗時は本体下部の理由と、現在選択中のファイル名を確認します。定義を切り替えたらモニターを消去し、ホストを再接続します。</p>
-<p>ホスト例は同梱の定義専用です。電文構造を変えたら Host481/PacketSample.cs も合わせます。自社ホストを接続する前に「仮想通信を開く」または Postman で単発要求を試せます。次は Packet.xlsx の UART1 に INFO? と CR LF を送る例です。</p>
+<p>ホスト例は同梱の定義専用です。電文構造を変えたら Host481/PacketSample.cs も合わせます。自社ホストを接続する前に「通信」→「仮想通信を開く」または Postman で単発要求を試せます。次は Packet.xlsx の UART1 に INFO? と CR LF を送る例です。</p>
 <pre>POST http://127.0.0.1:51000/api/v1/exchange
 Content-Type: application/json
 

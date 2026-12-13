@@ -16,11 +16,11 @@
     <Button Content="通知の練習用" Click="StreamDemo"/>
     <Button Content="再読込" Click="RefreshBook" x:Name="RefreshButton" IsEnabled="False"/>
    </WrapPanel>
-   <TextBox x:Name="SourcePath" IsReadOnly="True" Background="Transparent" BorderThickness="0" TextWrapping="Wrap" Foreground="#315D79" Text="「練習用を作成」でサンプルを保存するか、シリーズ原本を開いてください。"/>
+   <TextBox x:Name="SourcePath" MaxHeight="52" VerticalScrollBarVisibility="Auto" IsReadOnly="True" Background="Transparent" BorderThickness="0" TextWrapping="Wrap" Foreground="#315D79" Text="「練習用を作成」でサンプルを保存するか、シリーズ原本を開いてください。"/>
    <TextBlock Margin="0,8" Text="Excel で編集し、保存して閉じたら再読込してください。" TextWrapping="Wrap"/>
   </StackPanel>
   <StackPanel DockPanel.Dock="Bottom">
-   <TextBlock x:Name="Status" Margin="0,10" Foreground="#92420E" TextWrapping="Wrap"/>
+   <TextBlock x:Name="Status" MaxHeight="48" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}" Margin="0,10" Foreground="#92420E" TextWrapping="Wrap"/>
    <WrapPanel HorizontalAlignment="Right">
     <Button Content="単品 Excel に保存" x:Name="ExportButton" IsEnabled="False" Click="Export"/>
     <Button Content="この品番で初期化" x:Name="ApplyButton" IsEnabled="False" Background="#086A60" Foreground="White" Click="Apply"/>
@@ -44,7 +44,12 @@
    </DockPanel>
    <TabControl Grid.Column="1" Padding="10">
     <TabItem Header="共通値からの変更">
-     <ScrollViewer VerticalScrollBarVisibility="Auto"><TextBlock x:Name="Details" TextWrapping="Wrap" LineHeight="26"/></ScrollViewer>
+     <DockPanel>
+      <Expander DockPanel.Dock="Bottom" x:Name="SharedGroup" Visibility="Collapsed" Margin="0,5,0,0">
+       <ListBox x:Name="SharedItems" MaxHeight="94" VirtualizingPanel.VirtualizationMode="Recycling"/>
+      </Expander>
+      <ScrollViewer VerticalScrollBarVisibility="Auto" x:Name="ChangeScroll"><TextBlock x:Name="Details" TextWrapping="Wrap" LineHeight="26"/></ScrollViewer>
+     </DockPanel>
     </TabItem>
     <TabItem Header="設定項目を探す">
      <DockPanel>

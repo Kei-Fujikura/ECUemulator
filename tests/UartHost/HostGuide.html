@@ -19,7 +19,7 @@ await uart.SubscribeAsync("UART1", false, ct);</pre>
 <p>初期状態 Idle から実行すると、最初の通知は Ready です。常時監視では Notifications.ReadAllAsync(ct) を別タスクで読み続けてください。ReadAsync のキャンセルだけでは購読は止まりません。通信結果のデータが null の場合、StreamingUartClient は直ちに null を返します。受信待ち時間は検査ホスト側で管理してください。通信期限超過や送受信エラーでは接続を再利用せず、新規インスタンスで再接続・再購読します。自動再送はありません。</p><h2>1　まず 2 つのアプリを接続する</h2>
 <ol><li>実行版 ZIP を全展開します。旧版を含め起動済みのシミュレーターを閉じ、<b>Start-UartDemo.cmd</b> を実行します。右上に仮想通信のアドレス、表名に EcuModel.xlsx、状態に Active が出ることを確認します。</li>
 <li>同じフォルダーの <b>Run-UartHost.cmd</b> を実行します。別プロセスの検査ホスト例が順に送受信します。末尾に UART demo completed. が出れば手順完了です。終了後は明るさ 42、モード 2 が残ります。</li>
-<li>本体の「初期化」を押すと明るさ 50、モード 0 に戻ります。「標準に戻す」は製品定義自体を解除します。「COM 通信…」は物理・仮想 COM 用です。この試験では使いません。</li></ol>
+<li>本体の「初期化」を押すと明るさ 50、モード 0 に戻ります。「その他」→「標準動作に戻す」は製品定義自体を解除します。「通信」→「COM 通信…」は物理・仮想 COM 用です。この試験では使いません。</li></ol>
 <table><tr><th>要求</th><th>実際に期待する応答</th><th>確認内容</th></tr>
 <tr><td>ID? / STATE?</td><td>DEMO-CAM-05 / Active</td><td>正しい製品・状態に接続</td></tr>
 <tr><td>BRIGHT=42 / MODE=2</td><td>OK 42 / OK 2</td><td>独立した 2 変数を更新</td></tr>

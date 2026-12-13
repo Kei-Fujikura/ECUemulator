@@ -75,7 +75,13 @@ public partial class VariantWindow : Window
     void ShowChanges(object sender,SelectionChangedEventArgs e)
     {
         ApplyButton.IsEnabled=ExportButton.IsEnabled=Selected!=null;
-        Details.Text=Selected is {} item?Book!.Preview(item):"品番を選択してください。";
+        SharedGroup.IsExpanded=false;
+        ChangeScroll.ScrollToTop();
+        var item=Selected;
+        SharedGroup.Visibility=item==null?Visibility.Collapsed:Visibility.Visible;
+        SharedItems.ItemsSource=item==null?null:Book!.SharedNumbers(item);
+        SharedGroup.Header=$"同じ動作を使う品番　{SharedItems.Items.Count} 件";
+        Details.Text=item==null?"品番を選択してください。":Book!.Preview(item);
     }
     void FilterFields(object sender,TextChangedEventArgs e)
     {

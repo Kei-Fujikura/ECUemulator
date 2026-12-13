@@ -1,11 +1,11 @@
 <!doctype html><html lang="ja"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>製品定義の編集 | ECU Simulator 05</title><style>body{max-width:980px;margin:auto;padding:24px;color:#15334a;font:16px/1.8 "Yu Gothic UI",sans-serif}h2{margin-top:2em;border-bottom:2px solid teal}pre,code{font:15px/1.55 Consolas,monospace;padding:3px;background:#edf3f7}pre{padding:14px;overflow:auto}td,th{border:1px solid #acc5d2;text-align:left;padding:8px}table{border-collapse:collapse;width:100%}th{background:#e3f5f2}a{color:#00685f}li{margin:6px 0}img{max-width:100%}</style>
 <h1>Excel で仮想 UART の製品動作を作る</h1>
-<p>製品ブック <a href="EcuModel.xlsx">EcuModel.xlsx</a> をコピーして編集します。配布版の Start-UartDemo.cmd は元の製品例を読み込みます。別のブックは「Excel を開く…」から指定します。URL 右の「仮想通信を開く」でブラウザーを開くと、その製品のコマンドを選択できます。製品を変更したらページを再読み込みしてください。</p>
+<p>製品ブック <a href="EcuModel.xlsx">EcuModel.xlsx</a> をコピーして編集します。配布版の Start-UartDemo.cmd は元の製品例を読み込みます。別のブックは「定義を開く」→「Excel を開く…」から指定します。URL 右の「通信」→「仮想通信を開く」でブラウザーを開くと、その製品のコマンドを選択できます。製品を変更したらページを再読み込みしてください。</p>
 <img src="Product.png" alt="明るさ 42、モード 2 と電圧を表示する仮想 ECU">
 <h2>初めての変更</h2>
 <ol><li>コピーしたファイルの「内部変数」C7 を MY-CAMERA、「UART通信」B7 を <code>text:NAME?</code> に変更して保存します。</li>
-<li>「Excel を開く…」から変更したファイルを選びます。画面上の Model 表示を確認してください。失敗時は変更前の定義が残ります。説明欄とエラーのシート名・行を確認してください。</li>
+<li>「定義を開く」→「Excel を開く…」から変更したファイルを選びます。画面上の Model 表示を確認してください。失敗時は変更前の定義が残ります。説明欄とエラーのシート名・行を確認してください。</li>
 <li>配布フォルダーで <code>.\UartHost\UartHost.exe --text "NAME?"</code> を実行すると MY-CAMERA が返ります。ブラウザーでも NAME? を選んで送信できます。変更前の ID? は無応答になります。標準のホスト一括デモは元の製品例向けです。</li>
 <li>「内部変数」E8 を 80 にして読み直すと BRIGHT=81 は ERR、BRIGHT=80 は OK 80 になります。C8 の初期値と「UART通信」の定数は新しい範囲に収めます。</li></ol>
 <h2>ブック形式</h2>

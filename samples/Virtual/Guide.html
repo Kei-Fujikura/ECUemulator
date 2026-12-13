@@ -5,11 +5,11 @@
 <p>Windows x64 の同一 PC 内で、検査ホストと ECU のやり取りを試します。標準設定の ECU は Ready、値は 20。各通信は同じ状態と値（0～100）を操作します。専用 DLL、仮想 COM、実 CAN、ゲートウェイは不要です。</p>
 <h2>1　最初の試験</h2>
 <ol><li>ZIP 全体を展開して <b>Start-Virtual.cmd</b> を起動します。ウィンドウ上部の仮想通信アドレスを確認します。</li>
-<li>「仮想通信を開く」で <a href="http://127.0.0.1:51000/">操作画面</a> を開きます。Console.html はサーバーが配信します。直接ダブルクリックすると通信できません。</li>
+<li>「通信」→「仮想通信を開く」で <a href="http://127.0.0.1:51000/">操作画面</a> を開きます。Console.html はサーバーが配信します。直接ダブルクリックすると通信できません。</li>
 <li>「UART で 42 を書く」で「REST で送信」。応答 data は 4F4B2034320D0A（OK 42 と CR LF）、本体の値は 42 になります。</li>
 <li>「CAN で読む」で「WebSocket で送信」。応答は ID 0x421、data は 002A。先頭 00 が正常、2A が 10 進数の 42 です。</li>
 <li>「SOME/IP で読む」で送信。returnCode は 0x00、payload は 2A です。続けて CAN で 75 を書き、UART で読み出しても確認できます。</li></ol>
-<p>次に本体で「電圧サンプル」を選びます。ブラウザーで同じ UART 書き込みを繰り返します。Off は応答なし、BATT 12.5 V で Standby（ERR）、続けて ACC 12 V で Active（OK 42）になります。実機への給電はありません。「標準に戻す」で最初の状態に戻せます。</p>
+<p>次に本体で「定義を開く」→「サンプルを読み込む」→「電圧サンプル」を選びます。ブラウザーで同じ UART 書き込みを繰り返します。Off は応答なし、BATT 12.5 V で Standby（ERR）、続けて ACC 12 V で Active（OK 42）になります。実機への給電はありません。「その他」→「標準動作に戻す」で最初の状態に戻せます。</p>
 <h2>2　起動方法と構成</h2>
 <p>Start-Virtual.cmd は <code>Ecu.Simulator.exe --virtual-only</code> を実行し、UDP 待ち受けを省略します。COM は明示的に接続するまで開きません。EXE の通常起動では互換性のため UDP 36102 も使います。SOME/IP ゲートウェイを含む試験では通常起動を使います。ヘッドレス例は配布先のフォルダーで実行します。</p>
 <pre>.\Ecu.Simulator.exe --headless --virtual-only --table Power.xlsx</pre>
